@@ -1,4 +1,3 @@
-
 const SB_URL = 'https://njwiojbvkpoufgckpdgm.supabase.co';
 const SB_KEY = 'sb_publishable_YFOZVuOkWdGFepW-fe09zA_HhzVXshn';
 const WA = '60133729443';
