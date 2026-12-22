@@ -11,6 +11,7 @@ let admin = false;
 
 window.allOrders = [];
 window.allOrderItems = [];
+window.currentSalesReport = null;
 
 const $ = x => document.getElementById(x);
 
@@ -221,7 +222,7 @@ $('submit').onclick = async () => {
     return;
   }
 
-  const oid = r.data?.order_id || r.data?.id || '';
+  const oid = r.data?.order_number || r.data?.order_id || r.data?.id || '';
 
   const details = entries.map(([id, n]) => {
     const p = products.find(x => x.id === id);
@@ -440,7 +441,7 @@ window.renderSalesReport = function(mode) {
     return;
   }
 
-  // Pending dan Completed kedua-duanya dikira
+  // Semua status Pending dan Completed dikira
 
   const filtered = orders.filter(o => {
     const date = malaysiaDate(o.created_at);
@@ -456,6 +457,9 @@ window.renderSalesReport = function(mode) {
   let totalUnits = 0;
 
   const staffData = {};
+  const productData = {};
+
+  // KIRA JUALAN STAFF DAN PRODUK
 
   filtered.forEach(o => {
     const amount = Number(o.total || 0);
@@ -498,11 +502,49 @@ window.renderSalesReport = function(mode) {
 
     orderItems.forEach(i => {
       const quantity = Number(i.quantity || 0);
+      const productName = i.product_name || 'Produk tidak diketahui';
+      const lineTotal = Number(i.line_total || 0);
 
       staffData[staff].units += quantity;
       totalUnits += quantity;
+
+      if (!productData[productName]) {
+        productData[productName] = {
+          units: 0,
+          sales: 0,
+          orders: 0
+        };
+      }
+
+      productData[productName].units += quantity;
+      productData[productName].sales += lineTotal;
+      productData[productName].orders++;
     });
   });
+
+  // DATA STAFF UNTUK PDF
+
+  const staffRows = Object.entries(staffData)
+    .sort((a, b) => b[1].sales - a[1].sales)
+    .map(([name, data]) => [
+      name,
+      data.orders,
+      data.units,
+      rm(data.pending),
+      rm(data.completed),
+      rm(data.sales)
+    ]);
+
+  // DATA PRODUK UNTUK PDF
+
+  const productRows = Object.entries(productData)
+    .sort((a, b) => b[1].units - a[1].units)
+    .map(([name, data]) => [
+      name,
+      data.units,
+      data.orders,
+      rm(data.sales)
+    ]);
 
   const title = mode === 'daily'
     ? 'LAPORAN JUALAN HARIAN'
@@ -511,6 +553,22 @@ window.renderSalesReport = function(mode) {
   const period = mode === 'daily'
     ? selectedDate
     : selectedMonth;
+
+  // SIMPAN DATA UNTUK PDF
+
+  window.currentSalesReport = {
+    title,
+    period,
+    orderCount: filtered.length,
+    totalUnits,
+    totalSales,
+    pendingSales,
+    completedSales,
+    staffRows,
+    productRows
+  };
+
+  // PAPAR LAPORAN
 
   $('salesReport').innerHTML = `
     <div class="product">
@@ -533,22 +591,24 @@ window.renderSalesReport = function(mode) {
 
       <p>Completed: RM ${rm(completedSales)}</p>
 
+      <button onclick="downloadSalesPDF()">
+        DOWNLOAD LAPORAN PDF
+      </button>
+
       <hr>
 
       <h3>JUALAN MENGIKUT STAFF</h3>
 
       <div style="overflow-x:auto">
-
         <table style="width:100%;border-collapse:collapse">
-
           <thead>
             <tr>
               <th>Nama Staff</th>
               <th>Pesanan</th>
               <th>Unit</th>
-              <th>Pending</th>
-              <th>Completed</th>
-              <th>Jumlah Jualan</th>
+              <th>Pending (RM)</th>
+              <th>Completed (RM)</th>
+              <th>Jumlah Jualan (RM)</th>
             </tr>
           </thead>
 
@@ -559,15 +619,10 @@ window.renderSalesReport = function(mode) {
                 .map(([name, data]) => `
                   <tr>
                     <td>${esc(name)}</td>
-
                     <td>${data.orders}</td>
-
                     <td>${data.units}</td>
-
                     <td>RM ${rm(data.pending)}</td>
-
                     <td>RM ${rm(data.completed)}</td>
-
                     <td><strong>RM ${rm(data.sales)}</strong></td>
                   </tr>
                 `).join('')
@@ -578,13 +633,172 @@ window.renderSalesReport = function(mode) {
               `
             }
           </tbody>
-
         </table>
+      </div>
 
+      <hr>
+
+      <h3>LAPORAN PRODUK DIJUAL</h3>
+
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse">
+          <thead>
+            <tr>
+              <th>Nama Produk</th>
+              <th>Unit Terjual</th>
+              <th>Pesanan</th>
+              <th>Jumlah Jualan (RM)</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            ${
+              Object.entries(productData)
+                .sort((a, b) => b[1].units - a[1].units)
+                .map(([name, data]) => `
+                  <tr>
+                    <td>${esc(name)}</td>
+                    <td>${data.units}</td>
+                    <td>${data.orders}</td>
+                    <td><strong>RM ${rm(data.sales)}</strong></td>
+                  </tr>
+                `).join('')
+              || `
+                <tr>
+                  <td colspan="4">Tiada produk terjual.</td>
+                </tr>
+              `
+            }
+          </tbody>
+        </table>
       </div>
 
     </div>
   `;
+};
+
+// ======================================================
+// DOWNLOAD PDF LAPORAN
+// ======================================================
+
+window.downloadSalesPDF = function() {
+  const report = window.currentSalesReport;
+
+  if (!report) {
+    alert('Sila jana laporan terlebih dahulu.');
+    return;
+  }
+
+  if (!window.jspdf || !window.jspdf.jsPDF) {
+    alert('Library PDF belum dimuatkan. Sila refresh website.');
+    return;
+  }
+
+  const { jsPDF } = window.jspdf;
+
+  const doc = new jsPDF('p', 'mm', 'a4');
+
+  // TAJUK PDF
+
+  doc.setFontSize(18);
+  doc.text('KP STORE ASMSB', 14, 15);
+
+  doc.setFontSize(14);
+  doc.text(report.title, 14, 24);
+
+  doc.setFontSize(10);
+
+  doc.text('Tempoh: ' + report.period, 14, 31);
+  doc.text('Jumlah Pesanan: ' + report.orderCount, 14, 37);
+  doc.text('Jumlah Unit Terjual: ' + report.totalUnits, 14, 43);
+  doc.text('Jumlah Jualan: RM ' + rm(report.totalSales), 14, 49);
+  doc.text('Pending: RM ' + rm(report.pendingSales), 14, 55);
+  doc.text('Completed: RM ' + rm(report.completedSales), 14, 61);
+
+  // JADUAL STAFF
+
+  doc.autoTable({
+    startY: 68,
+
+    head: [[
+      'Nama Staff',
+      'Pesanan',
+      'Unit',
+      'Pending (RM)',
+      'Completed (RM)',
+      'Jumlah (RM)'
+    ]],
+
+    body: report.staffRows,
+
+    theme: 'grid',
+
+    styles: {
+      fontSize: 8,
+      cellPadding: 2
+    },
+
+    headStyles: {
+      fillColor: [150, 30, 30]
+    }
+  });
+
+  // JADUAL PRODUK
+
+  let y = doc.lastAutoTable.finalY + 10;
+
+  if (y > 250) {
+    doc.addPage();
+    y = 15;
+  }
+
+  doc.setFontSize(13);
+
+  doc.text('LAPORAN PRODUK DIJUAL', 14, y);
+
+  doc.autoTable({
+    startY: y + 5,
+
+    head: [[
+      'Nama Produk',
+      'Unit Terjual',
+      'Pesanan',
+      'Nilai Jualan (RM)'
+    ]],
+
+    body: report.productRows,
+
+    theme: 'grid',
+
+    styles: {
+      fontSize: 9,
+      cellPadding: 2
+    },
+
+    headStyles: {
+      fillColor: [150, 30, 30]
+    }
+  });
+
+  // FOOTER SETIAP HALAMAN
+
+  const pageCount = doc.internal.getNumberOfPages();
+
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+
+    doc.setFontSize(8);
+
+    doc.text(
+      'KP STORE ASMSB | Halaman ' + i + ' / ' + pageCount,
+      14,
+      290
+    );
+  }
+
+  const safePeriod = report.period.replace(/[^0-9-]/g, '_');
+
+  doc.save('KP_STORE_Laporan_' + safePeriod + '.pdf');
 };
 
 // ======================================================
