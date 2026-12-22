@@ -1,24 +1,87 @@
+
 <!doctype html>
 <html lang="ms">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KP STORE ASMSB</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KP STORE ASMSB - Staff</title>
+
 <style>
-*{box-sizing:border-box}body{margin:0;font:15px Arial,sans-serif;background:#f3f5f8;color:#20242a}header{background:#b5121b;color:#fff;padding:24px 16px;text-align:center}header h1{margin:0;font-size:28px}header p{margin:8px 0 0}.container{max-width:1200px;margin:auto;padding:20px}.toolbar,.admin-login,.report-controls,.admin-tools{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}input,select,button{font:inherit;border-radius:7px;padding:10px 12px;border:1px solid #ccd1d8}input,select{background:#fff}button{background:#b5121b;color:#fff;border:0;font-weight:700;cursor:pointer}button:hover{background:#920e16}button:disabled{background:#999}.secondary{background:#555}.products{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:15px}.product,.panel{background:#fff;border-radius:10px;padding:16px;box-shadow:0 2px 8px #0000000d;margin-bottom:12px}.product h3{margin:0 0 8px}.price,.total{color:#b5121b;font-weight:bold;font-size:20px}.out{color:#b5121b;font-weight:bold}.hidden{display:none!important}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid #eee}.row input{width:85px}.cart{background:#fff;padding:20px;margin-top:22px;border-radius:10px}.checkout-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.checkout-fields input{width:100%}.admin-section{background:#fff;border-radius:10px;padding:20px;margin-top:30px;box-shadow:0 2px 8px #0000000d}.admin-login input{flex:1;min-width:170px}.report-section{border:1px solid #e0e2e5;border-radius:10px;padding:16px;margin:16px 0;background:#fafafa}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}.summary-card{background:#fff;border:1px solid #e2e2e2;border-radius:8px;padding:14px}.summary-card small{display:block;color:#666;margin-bottom:7px}.summary-card strong{font-size:20px;color:#b5121b}.table-wrap{overflow-x:auto;margin:12px 0}table{width:100%;border-collapse:collapse;min-width:650px;background:#fff}th,td{border:1px solid #ddd;padding:9px;text-align:left;font-size:13px}th{background:#b5121b;color:#fff}tr:nth-child(even){background:#fafafa}.error{color:#b5121b;background:#fff0f0;padding:12px;border-radius:8px;white-space:pre-wrap}.notice{padding:10px 0}footer{text-align:center;background:#242424;color:#fff;padding:16px;margin-top:35px;font-size:13px}@media(max-width:600px){.container{padding:12px}.checkout-fields{grid-template-columns:1fr}header h1{font-size:23px}}
+*{box-sizing:border-box}
+body{margin:0;font:15px Arial,sans-serif;background:#f3f5f8;color:#20242a}
+header{background:#b5121b;color:#fff;padding:24px 16px;text-align:center}
+header h1{margin:0;font-size:28px}
+header p{margin:8px 0 0}
+.container{max-width:1200px;margin:auto;padding:20px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+input,select,button{font:inherit;border-radius:7px;padding:10px 12px;border:1px solid #ccd1d8}
+input,select{background:#fff}
+button{background:#b5121b;color:#fff;border:0;font-weight:700;cursor:pointer}
+button:hover{background:#920e16}
+button:disabled{background:#999;cursor:not-allowed}
+.secondary{background:#555}
+.products{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:15px}
+.product,.panel{background:#fff;border-radius:10px;padding:16px;box-shadow:0 2px 8px #0000000d;margin-bottom:12px}
+.product h3{margin:0 0 8px}
+.price,.total{color:#b5121b;font-weight:bold;font-size:20px}
+.out{color:#b5121b;font-weight:bold}
+.hidden{display:none!important}
+.cart{background:#fff;padding:20px;margin-top:22px;border-radius:10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid #eee}
+.row input{width:85px}
+.checkout-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.checkout-fields input{width:100%}
+.notice{padding:10px 0}
+footer{text-align:center;background:#242424;color:#fff;padding:16px;margin-top:35px;font-size:13px}
+@media(max-width:600px){
+.container{padding:12px}
+.checkout-fields{grid-template-columns:1fr}
+header h1{font-size:23px}
+}
 </style>
 </head>
+
 <body>
-<header><h1>KP STORE ASMSB</h1><p>Kedai Online Produk ADABI Untuk Staff</p></header>
+<header>
+<h1>KP STORE ASMSB</h1>
+<p>Kedai Online Produk ADABI Untuk Staff</p>
+</header>
+
 <main class="container">
 <section>
-<div class="toolbar"><input id="search" placeholder="Cari nama produk..." style="flex:1;min-width:170px"><select id="category"><option value="">Semua kategori</option></select><button id="cartBtn">🛒 Cart (<span id="count">0</span>)</button></div>
-<div id="notice" class="notice"></div><div id="products" class="products">Memuatkan produk...</div>
+<div class="toolbar">
+<input id="search" placeholder="Cari nama produk..." style="flex:1;min-width:170px">
+<select id="category">
+<option value="">Semua kategori</option>
+</select>
+<button id="cartBtn">🛒 Cart (<span id="count">0</span>)</button>
+</div>
+
+<div id="notice" class="notice"></div>
+<div id="products" class="products">Memuatkan produk...</div>
 </section>
-<section id="cart" class="cart hidden"><h2>🛒 Shopping Cart</h2><button id="close" class="secondary">Tutup Cart</button><div id="items"></div><div class="total">Jumlah: RM <span id="total">0.00</span></div><h3>Maklumat Pembeli</h3><div class="checkout-fields"><input id="name" placeholder="Nama Staff"><input id="phone" type="tel" placeholder="No. Telefon"></div><button id="submit" style="width:100%">HANTAR PESANAN</button></section>
-<section class="admin-section"><h2>🔐 Admin Management</h2><div id="loginPanel" class="admin-login"><input id="email" type="email" placeholder="Email Admin"><input id="password" type="password" placeholder="Password Admin"><button id="login">Login Admin</button></div><div id="admin"></div></section>
-</main><footer>KP STORE ASMSB | Sistem Pesanan Produk ADABI</footer>
+
+<section id="cart" class="cart hidden">
+<h2>🛒 Shopping Cart</h2>
+<button id="close" class="secondary">Tutup Cart</button>
+
+<div id="items"></div>
+
+<div class="total">Jumlah: RM <span id="total">0.00</span></div>
+
+<h3>Maklumat Pembeli</h3>
+<div class="checkout-fields">
+<input id="name" placeholder="Nama Staff">
+<input id="phone" type="tel" placeholder="No. Telefon">
+</div>
+
+<button id="submit" style="width:100%">HANTAR PESANAN</button>
+</section>
+</main>
+
+<footer>KP STORE ASMSB | Sistem Pesanan Produk ADABI</footer>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="app.js"></script>
-</body></html>
+</body>
+</html>
