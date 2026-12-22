@@ -1,3 +1,4 @@
+
 const SB_URL = 'https://njwiojbvkpoufgckpdgm.supabase.co';
 const SB_KEY = 'sb_publishable_YFOZVuOkWdGFepW-fe09zA_HhzVXshn';
 const WA = '60133729443';
@@ -7,12 +8,13 @@ const db = supabase.createClient(SB_URL, SB_KEY);
 let products = [];
 let cart = {};
 let admin = false;
+let currentFilter = 'All';
 
 window.allOrders = [];
 window.allOrderItems = [];
 window.currentSalesReport = null;
 
-const $ = x => document.getElementById(x);
+const $ = id => document.getElementById(id);
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;',
@@ -23,10 +25,6 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
 }[c]));
 
 const rm = n => Number(n || 0).toFixed(2);
-
-// ======================================================
-// TARIKH MALAYSIA
-// ======================================================
 
 function malaysiaDate(timestamp = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -50,29 +48,41 @@ function malaysiaMonth(timestamp = new Date()) {
 // ======================================================
 
 async function load() {
-  const r = await db
-    .from('products')
-    .select('*')
-    .eq('is_active', true)
-    .order('name');
+  const notice = $('notice');
 
-  if (r.error) {
-    $('notice').textContent =
-      'Supabase belum disetup: ' + r.error.message;
-    return;
+  try {
+    const r = await db
+      .from('products')
+      .select('*')
+      .eq('is_active', true)
+      .order('name');
+
+    if (r.error) {
+      if (notice) notice.textContent = 'Ralat produk: ' + r.error.message;
+      return;
+    }
+
+    products = r.data || [];
+
+    const category = $('category');
+
+    if (category) {
+      const cats = [...new Set(
+        products.map(p => p.category).filter(Boolean)
+      )];
+
+      category.innerHTML =
+        '<option value="">Semua kategori</option>' +
+        cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    }
+
+    render();
+    refresh();
+
+    if (notice) notice.textContent = '';
+  } catch (e) {
+    if (notice) notice.textContent = 'Ralat: ' + e.message;
   }
-
-  products = r.data || [];
-
-  const cats = [...new Set(
-    products.map(p => p.category).filter(Boolean)
-  )];
-
-  $('category').innerHTML =
-    '<option value="">Semua kategori</option>' +
-    cats.map(c => `<option>${esc(c)}</option>`).join('');
-
-  render();
 }
 
 // ======================================================
@@ -80,26 +90,25 @@ async function load() {
 // ======================================================
 
 function render() {
-  const q = $('search').value.toLowerCase();
-  const c = $('category').value;
+  const container = $('products');
+  if (!container) return;
+
+  const q = ($('search')?.value || '').toLowerCase();
+  const c = $('category')?.value || '';
 
   const list = products.filter(p =>
-    p.name.toLowerCase().includes(q) &&
+    String(p.name || '').toLowerCase().includes(q) &&
     (!c || p.category === c)
   );
 
-  $('products').innerHTML = list.map(p => `
+  container.innerHTML = list.map(p => `
     <article class="product">
       <h3>${esc(p.name)}</h3>
-
       <small>${esc(p.category || 'ADABI')}</small>
-
       <div class="price">RM ${rm(p.price)}</div>
-
       <div class="${p.stock <= 0 ? 'out' : ''}">
         ${p.stock <= 0 ? 'OUT OF STOCK' : 'Stok: ' + p.stock}
       </div>
-
       ${
         p.stock > 0
           ? `<button onclick="add('${p.id}')">Tambah ke Cart</button>`
@@ -115,28 +124,23 @@ function render() {
 
 window.add = id => {
   const p = products.find(x => x.id === id);
-
   if (!p || p.stock <= 0) return;
 
   cart[id] = Math.min((cart[id] || 0) + 1, p.stock);
 
   refresh();
 
-  $('cart').classList.remove('hidden');
+  $('cart')?.classList.remove('hidden');
 };
 
 window.qty = (id, n) => {
   const p = products.find(x => x.id === id);
-
   if (!p) return;
 
-  n = Math.max(0, Math.min(+n || 0, p.stock));
+  n = Math.max(0, Math.min(Number(n) || 0, p.stock));
 
-  if (n) {
-    cart[id] = n;
-  } else {
-    delete cart[id];
-  }
+  if (n > 0) cart[id] = n;
+  else delete cart[id];
 
   refresh();
 };
@@ -144,176 +148,190 @@ window.qty = (id, n) => {
 function refresh() {
   const entries = Object.entries(cart);
 
-  $('count').textContent = entries.reduce(
-    (s, [, n]) => s + n,
-    0
-  );
+  const countElement = $('count');
+  if (countElement) {
+    countElement.textContent = entries.reduce((s, [, n]) => s + n, 0);
+  }
 
-  $('items').innerHTML = entries.map(([id, n]) => {
-    const p = products.find(x => x.id === id);
+  // Sokong kedua-dua nama ID: items atau cartItems
+  const itemsElement = $('items') || $('cartItems');
 
-    if (!p) return '';
-
-    return `
-      <div class="row">
-        <span>${esc(p.name)} RM ${rm(p.price)}</span>
-
-        <input
-          type="number"
-          min="0"
-          max="${p.stock}"
-          value="${n}"
-          onchange="qty('${id}',this.value)"
-        >
-      </div>
-    `;
-  }).join('') || 'Cart kosong';
-
-  $('total').textContent = rm(
-    entries.reduce((s, [id, n]) => {
+  if (itemsElement) {
+    itemsElement.innerHTML = entries.map(([id, n]) => {
       const p = products.find(x => x.id === id);
-      return s + (p ? Number(p.price) * n : 0);
-    }, 0)
-  );
+      if (!p) return '';
+
+      return `
+        <div class="cart-item">
+          <span>${esc(p.name)} - RM ${rm(p.price)}</span>
+          <input
+            type="number"
+            min="0"
+            max="${p.stock}"
+            value="${n}"
+            onchange="qty('${id}',this.value)"
+          >
+        </div>
+      `;
+    }).join('') || 'Cart kosong';
+  }
+
+  const totalElement = $('total');
+
+  if (totalElement) {
+    totalElement.textContent = rm(
+      entries.reduce((s, [id, n]) => {
+        const p = products.find(x => x.id === id);
+        return s + (p ? Number(p.price) * n : 0);
+      }, 0)
+    );
+  }
 }
 
 // ======================================================
-// BUTANG CART
+// EVENT CART
 // ======================================================
 
-$('search').oninput = render;
+if ($('search')) $('search').oninput = render;
+if ($('category')) $('category').onchange = render;
 
-$('category').onchange = render;
+if ($('cartBtn')) {
+  $('cartBtn').onclick = () => $('cart')?.classList.toggle('hidden');
+}
 
-$('cartBtn').onclick = () =>
-  $('cart').classList.toggle('hidden');
-
-$('close').onclick = () =>
-  $('cart').classList.add('hidden');
+if ($('close')) {
+  $('close').onclick = () => $('cart')?.classList.add('hidden');
+}
 
 // ======================================================
-// CHECKOUT
+// CHECKOUT WHATSAPP
 // ======================================================
 
-$('submit').onclick = async () => {
-  const name = $('name').value.trim();
-  const phone = $('phone').value.trim();
-  const entries = Object.entries(cart);
+if ($('submit')) {
+  $('submit').onclick = async () => {
+    const name = $('name')?.value.trim();
+    const phone = $('phone')?.value.trim();
+    const entries = Object.entries(cart);
 
-  if (!name || !phone || !entries.length) {
-    alert('Isi nama, telefon dan cart.');
-    return;
-  }
+    if (!name || !phone || !entries.length) {
+      alert('Isi nama, telefon dan cart.');
+      return;
+    }
 
-  const payload = {
-    customer_name: name,
-    phone,
-    items: entries.map(([product_id, quantity]) => ({
-      product_id,
-      quantity
-    }))
-  };
+    const payload = {
+      customer_name: name,
+      phone,
+      items: entries.map(([product_id, quantity]) => ({
+        product_id,
+        quantity
+      }))
+    };
 
-  const r = await db.rpc('kp_checkout', { payload });
+    const r = await db.rpc('kp_checkout', { payload });
 
-  if (r.error) {
-    alert('Pesanan tidak berjaya: ' + r.error.message);
-    return;
-  }
+    if (r.error) {
+      alert('Pesanan tidak berjaya: ' + r.error.message);
+      return;
+    }
 
-  const oid = r.data?.order_number || r.data?.order_id || r.data?.id || '';
+    const oid = r.data?.order_number || r.data?.order_id || r.data?.id || '';
 
-  const details = entries.map(([id, n]) => {
-    const p = products.find(x => x.id === id);
+    const details = entries.map(([id, n]) => {
+      const p = products.find(x => x.id === id);
+      return `- ${p.name} x${n} RM ${rm(p.price * n)}`;
+    }).join('\n');
 
-    return `- ${p.name} x${n} RM ${rm(p.price * n)}`;
-  }).join('\n');
-
-  const text = `KP STORE ASMSB
+    const text = `KP STORE ASMSB
 Order ${oid}
 Nama: ${name}
 Telefon: ${phone}
 ${details}
-Jumlah RM ${$('total').textContent}
+Jumlah RM ${$('total')?.textContent || '0.00'}
 Status Pending`;
 
-  window.open(
-    'https://wa.me/' + WA + '?text=' + encodeURIComponent(text),
-    '_blank'
-  );
+    window.open(
+      'https://wa.me/' + WA + '?text=' + encodeURIComponent(text),
+      '_blank'
+    );
 
-  cart = {};
+    cart = {};
+    refresh();
+    load();
 
-  refresh();
-
-  load();
-
-  alert('Pesanan direkodkan. Lengkapkan WhatsApp.');
-};
+    alert('Pesanan direkodkan. Lengkapkan WhatsApp.');
+  };
+}
 
 // ======================================================
 // LOGIN ADMIN
 // ======================================================
 
-$('login').onclick = async () => {
-  const email = $('email').value.trim();
-  const password = $('password').value;
+if ($('login')) {
+  $('login').onclick = async () => {
+    const email = $('email')?.value.trim();
+    const password = $('password')?.value;
 
-  const r = await db.auth.signInWithPassword({
-    email,
-    password
-  });
+    if (!email || !password) {
+      alert('Sila isi email dan password Admin.');
+      return;
+    }
 
-  if (r.error) {
-    alert('Login gagal: ' + r.error.message);
-    return;
-  }
+    const r = await db.auth.signInWithPassword({ email, password });
 
-  admin = true;
+    if (r.error) {
+      alert('Login gagal: ' + r.error.message);
+      return;
+    }
 
-  adminView();
-};
+    admin = true;
+    await adminView();
+  };
+}
 
 // ======================================================
 // LOGOUT ADMIN
 // ======================================================
 
-$('logout').onclick = async () => {
+window.logoutAdmin = async function() {
   await db.auth.signOut();
-
   admin = false;
+  window.allOrders = [];
+  window.allOrderItems = [];
 
-  $('admin').innerHTML = '';
+  if ($('admin')) $('admin').innerHTML = '';
+
+  alert('Admin berjaya logout.');
 };
 
 // ======================================================
-// ADMIN VIEW
+// ADMIN DASHBOARD
 // ======================================================
 
 async function adminView() {
   const adminBox = $('admin');
+  if (!adminBox) return;
 
   adminBox.innerHTML = `
     <h2>KP STORE ASMSB</h2>
+
+    <button class="secondary" onclick="logoutAdmin()">Logout Admin</button>
+
+    <hr>
 
     <h3>LAPORAN JUALAN STAFF</h3>
 
     <div class="product">
       <h4>Laporan Harian</h4>
-
       <input type="date" id="reportDate">
-
-      <button onclick="renderSalesReport('daily')">
+      <button onclick="window.renderSalesReport('daily')">
         Papar Laporan Harian
       </button>
     </div>
 
     <div class="product">
       <h4>Laporan Bulanan</h4>
-
       <input type="month" id="reportMonth">
-
-      <button onclick="renderSalesReport('monthly')">
+      <button onclick="window.renderSalesReport('monthly')">
         Papar Laporan Bulanan
       </button>
     </div>
@@ -324,111 +342,115 @@ async function adminView() {
 
     <h3>ORDER MANAGEMENT</h3>
 
-    <div class="row">
-      <button onclick="filterOrders('All')">Semua Pesanan</button>
-
-      <button onclick="filterOrders('Pending')">Pending</button>
-
-      <button onclick="filterOrders('Completed')">Completed</button>
-
-      <button onclick="adminView()">Refresh</button>
+    <div class="admin-tools">
+      <button onclick="window.filterOrders('All')">Semua Pesanan</button>
+      <button onclick="window.filterOrders('Pending')">Pending</button>
+      <button onclick="window.filterOrders('Completed')">Completed</button>
+      <button class="secondary" onclick="window.adminView()">Refresh</button>
     </div>
 
     <div id="orderSummary"></div>
-
     <div id="orders">Memuatkan pesanan...</div>
 
     <hr>
 
     <h3>STOK PRODUK</h3>
-
     <div id="stockList">Memuatkan stok...</div>
   `;
 
   $('reportDate').value = malaysiaDate();
   $('reportMonth').value = malaysiaMonth();
 
-  // LOAD STOK
-
-  const p = await db
-    .from('products')
-    .select('*')
-    .order('name');
+  // Load stok
+  const p = await db.from('products').select('*').order('name');
 
   if (p.error) {
-    $('stockList').textContent = p.error.message;
+    $('stockList').textContent = 'Ralat stok: ' + p.error.message;
   } else {
     $('stockList').innerHTML = (p.data || []).map(x => `
-      <div class="row">
+      <div class="cart-item">
         <span>${esc(x.name)} | Stok: ${x.stock}</span>
-
-        <button onclick="stock('${x.id}',${x.stock})">
-          Edit Stok
-        </button>
+        <button onclick="window.stock('${x.id}',${x.stock})">Edit Stok</button>
       </div>
-    `).join('');
+    `).join('') || 'Tiada produk.';
   }
 
-  // LOAD PESANAN
-
+  // Load orders
   const o = await db
     .from('orders')
     .select('*')
     .order('created_at', { ascending: false });
 
   if (o.error) {
-    $('orders').textContent = 'Ralat: ' + o.error.message;
-    return;
-  }
-
-  // LOAD ITEM PESANAN
-
-  const items = await db
-    .from('order_items')
-    .select('*');
-
-  if (items.error) {
-    $('orders').textContent =
-      'Ralat item: ' + items.error.message;
+    $('orders').innerHTML = `
+      <p style="color:red">
+        Ralat memuatkan pesanan: ${esc(o.error.message)}
+      </p>
+    `;
+    $('salesReport').innerHTML = `
+      <p style="color:red">
+        Laporan tidak dapat dimuatkan kerana data pesanan gagal diambil.
+      </p>
+    `;
     return;
   }
 
   window.allOrders = o.data || [];
-  window.allOrderItems = items.data || [];
 
-  const pending = window.allOrders.filter(
-    x => x.status === 'Pending'
-  ).length;
+  // Load order items. Jika item query gagal, order masih dipaparkan.
+  const items = await db.from('order_items').select('*');
 
-  const completed = window.allOrders.filter(
-    x => x.status === 'Completed'
-  ).length;
+  if (items.error) {
+    window.allOrderItems = [];
+
+    $('orders').innerHTML = `
+      <p style="color:#b5121b">
+        Amaran: Item pesanan tidak dapat dimuatkan.
+        Ralat: ${esc(items.error.message)}
+      </p>
+    `;
+  } else {
+    window.allOrderItems = items.data || [];
+  }
+
+  const pending = window.allOrders.filter(x => x.status === 'Pending').length;
+  const completed = window.allOrders.filter(x => x.status === 'Completed').length;
 
   $('orderSummary').innerHTML = `
-    <div class="row">
-      <strong>Jumlah: ${window.allOrders.length}</strong>
-
-      <strong>Pending: ${pending}</strong>
-
-      <strong>Completed: ${completed}</strong>
+    <div class="report-summary">
+      <div class="summary-card">
+        <small>Jumlah Pesanan</small>
+        <strong>${window.allOrders.length}</strong>
+      </div>
+      <div class="summary-card">
+        <small>Pending</small>
+        <strong>${pending}</strong>
+      </div>
+      <div class="summary-card">
+        <small>Completed</small>
+        <strong>${completed}</strong>
+      </div>
     </div>
   `;
 
-  filterOrders('All');
-
-  renderSalesReport('daily');
+  window.filterOrders(currentFilter);
+  window.renderSalesReport('daily');
 }
 
+window.adminView = adminView;
+
 // ======================================================
-// LAPORAN JUALAN STAFF HARIAN DAN BULANAN
+// LAPORAN JUALAN HARIAN / BULANAN
 // ======================================================
 
 window.renderSalesReport = function(mode) {
+  if (!$('salesReport')) return;
+
   const orders = window.allOrders || [];
   const items = window.allOrderItems || [];
 
-  const selectedDate = $('reportDate').value;
-  const selectedMonth = $('reportMonth').value;
+  const selectedDate = $('reportDate')?.value;
+  const selectedMonth = $('reportMonth')?.value;
 
   if (mode === 'daily' && !selectedDate) {
     alert('Sila pilih tarikh.');
@@ -439,8 +461,6 @@ window.renderSalesReport = function(mode) {
     alert('Sila pilih bulan.');
     return;
   }
-
-  // Semua status Pending dan Completed dikira
 
   const filtered = orders.filter(o => {
     const date = malaysiaDate(o.created_at);
@@ -458,21 +478,14 @@ window.renderSalesReport = function(mode) {
   const staffData = {};
   const productData = {};
 
-  // KIRA JUALAN STAFF DAN PRODUK
-
   filtered.forEach(o => {
     const amount = Number(o.total || 0);
     const staff = o.customer_name || 'Tidak diketahui';
 
     totalSales += amount;
 
-    if (o.status === 'Pending') {
-      pendingSales += amount;
-    }
-
-    if (o.status === 'Completed') {
-      completedSales += amount;
-    }
+    if (o.status === 'Pending') pendingSales += amount;
+    if (o.status === 'Completed') completedSales += amount;
 
     if (!staffData[staff]) {
       staffData[staff] = {
@@ -487,17 +500,10 @@ window.renderSalesReport = function(mode) {
     staffData[staff].orders++;
     staffData[staff].sales += amount;
 
-    if (o.status === 'Pending') {
-      staffData[staff].pending += amount;
-    }
+    if (o.status === 'Pending') staffData[staff].pending += amount;
+    if (o.status === 'Completed') staffData[staff].completed += amount;
 
-    if (o.status === 'Completed') {
-      staffData[staff].completed += amount;
-    }
-
-    const orderItems = items.filter(
-      i => i.order_id === o.id
-    );
+    const orderItems = items.filter(i => i.order_id === o.id);
 
     orderItems.forEach(i => {
       const quantity = Number(i.quantity || 0);
@@ -511,49 +517,41 @@ window.renderSalesReport = function(mode) {
         productData[productName] = {
           units: 0,
           sales: 0,
-          orders: 0
+          orderIds: new Set()
         };
       }
 
       productData[productName].units += quantity;
       productData[productName].sales += lineTotal;
-      productData[productName].orders++;
+      productData[productName].orderIds.add(o.id);
     });
   });
 
-  // DATA STAFF UNTUK PDF
-
   const staffRows = Object.entries(staffData)
     .sort((a, b) => b[1].sales - a[1].sales)
-    .map(([name, data]) => [
+    .map(([name, d]) => [
       name,
-      data.orders,
-      data.units,
-      rm(data.pending),
-      rm(data.completed),
-      rm(data.sales)
+      d.orders,
+      d.units,
+      rm(d.pending),
+      rm(d.completed),
+      rm(d.sales)
     ]);
-
-  // DATA PRODUK UNTUK PDF
 
   const productRows = Object.entries(productData)
     .sort((a, b) => b[1].units - a[1].units)
-    .map(([name, data]) => [
+    .map(([name, d]) => [
       name,
-      data.units,
-      data.orders,
-      rm(data.sales)
+      d.units,
+      d.orderIds.size,
+      rm(d.sales)
     ]);
 
   const title = mode === 'daily'
     ? 'LAPORAN JUALAN HARIAN'
     : 'LAPORAN JUALAN BULANAN';
 
-  const period = mode === 'daily'
-    ? selectedDate
-    : selectedMonth;
-
-  // SIMPAN DATA UNTUK PDF
+  const period = mode === 'daily' ? selectedDate : selectedMonth;
 
   window.currentSalesReport = {
     title,
@@ -567,39 +565,66 @@ window.renderSalesReport = function(mode) {
     productRows
   };
 
-  // PAPAR LAPORAN
+  const staffHtml = Object.entries(staffData)
+    .sort((a, b) => b[1].sales - a[1].sales)
+    .map(([name, d]) => `
+      <tr>
+        <td>${esc(name)}</td>
+        <td>${d.orders}</td>
+        <td>${d.units}</td>
+        <td>RM ${rm(d.pending)}</td>
+        <td>RM ${rm(d.completed)}</td>
+        <td><strong>RM ${rm(d.sales)}</strong></td>
+      </tr>
+    `).join('');
+
+  const productHtml = Object.entries(productData)
+    .sort((a, b) => b[1].units - a[1].units)
+    .map(([name, d]) => `
+      <tr>
+        <td>${esc(name)}</td>
+        <td>${d.units}</td>
+        <td>${d.orderIds.size}</td>
+        <td>RM ${rm(d.sales)}</td>
+      </tr>
+    `).join('');
 
   $('salesReport').innerHTML = `
-    <div class="product">
-
+    <div class="report-section">
       <h3>${title}</h3>
-
       <p>Tempoh: <strong>${esc(period)}</strong></p>
 
-      <p>Jumlah Pesanan:
-        <strong>${filtered.length}</strong>
-      </p>
+      <div class="report-summary">
+        <div class="summary-card">
+          <small>Jumlah Pesanan</small>
+          <strong>${filtered.length}</strong>
+        </div>
+        <div class="summary-card">
+          <small>Jumlah Unit</small>
+          <strong>${totalUnits}</strong>
+        </div>
+        <div class="summary-card">
+          <small>Jumlah Jualan</small>
+          <strong>RM ${rm(totalSales)}</strong>
+        </div>
+        <div class="summary-card">
+          <small>Pending</small>
+          <strong>RM ${rm(pendingSales)}</strong>
+        </div>
+        <div class="summary-card">
+          <small>Completed</small>
+          <strong>RM ${rm(completedSales)}</strong>
+        </div>
+      </div>
 
-      <p>Jumlah Unit Terjual:
-        <strong>${totalUnits}</strong>
-      </p>
-
-      <h2>Jumlah Jualan: RM ${rm(totalSales)}</h2>
-
-      <p>Pending: RM ${rm(pendingSales)}</p>
-
-      <p>Completed: RM ${rm(completedSales)}</p>
-
-      <button onclick="downloadSalesPDF()">
+      <button onclick="window.downloadSalesPDF()">
         DOWNLOAD LAPORAN PDF
       </button>
 
-      <hr>
-
       <h3>JUALAN MENGIKUT STAFF</h3>
 
-      <div style="overflow-x:auto">
-        <table style="width:100%;border-collapse:collapse">
+      <div class="table-wrap">
+        <table>
           <thead>
             <tr>
               <th>Nama Staff</th>
@@ -610,94 +635,52 @@ window.renderSalesReport = function(mode) {
               <th>Jumlah Jualan (RM)</th>
             </tr>
           </thead>
-
           <tbody>
-            ${
-              Object.entries(staffData)
-                .sort((a, b) => b[1].sales - a[1].sales)
-                .map(([name, data]) => `
-                  <tr>
-                    <td>${esc(name)}</td>
-                    <td>${data.orders}</td>
-                    <td>${data.units}</td>
-                    <td>RM ${rm(data.pending)}</td>
-                    <td>RM ${rm(data.completed)}</td>
-                    <td><strong>RM ${rm(data.sales)}</strong></td>
-                  </tr>
-                `).join('')
-              || `
-                <tr>
-                  <td colspan="6">Tiada jualan.</td>
-                </tr>
-              `
-            }
+            ${staffHtml || '<tr><td colspan="6">Tiada jualan bagi tempoh ini.</td></tr>'}
           </tbody>
         </table>
       </div>
 
-      <hr>
-
       <h3>LAPORAN PRODUK DIJUAL</h3>
 
-      <div style="overflow-x:auto">
-        <table style="width:100%;border-collapse:collapse">
+      <div class="table-wrap">
+        <table>
           <thead>
             <tr>
               <th>Nama Produk</th>
               <th>Unit Terjual</th>
-              <th>Pesanan</th>
+              <th>Bilangan Order</th>
               <th>Jumlah Jualan (RM)</th>
             </tr>
           </thead>
-
           <tbody>
-            ${
-              Object.entries(productData)
-                .sort((a, b) => b[1].units - a[1].units)
-                .map(([name, data]) => `
-                  <tr>
-                    <td>${esc(name)}</td>
-                    <td>${data.units}</td>
-                    <td>${data.orders}</td>
-                    <td><strong>RM ${rm(data.sales)}</strong></td>
-                  </tr>
-                `).join('')
-              || `
-                <tr>
-                  <td colspan="4">Tiada produk terjual.</td>
-                </tr>
-              `
-            }
+            ${productHtml || '<tr><td colspan="4">Tiada produk terjual.</td></tr>'}
           </tbody>
         </table>
       </div>
-
     </div>
   `;
 };
 
 // ======================================================
-// DOWNLOAD PDF LAPORAN
+// DOWNLOAD PDF
 // ======================================================
 
 window.downloadSalesPDF = function() {
   const report = window.currentSalesReport;
 
   if (!report) {
-    alert('Sila jana laporan terlebih dahulu.');
+    alert('Sila jana laporan dahulu.');
     return;
   }
 
-  if (!window.jspdf || !window.jspdf.jsPDF) {
-    alert('Library PDF belum dimuatkan. Sila refresh website.');
+  if (!window.jspdf?.jsPDF) {
+    alert('Library jsPDF belum dimuatkan. Sila semak index.html.');
     return;
   }
 
   const { jsPDF } = window.jspdf;
-
   const doc = new jsPDF('p', 'mm', 'a4');
-
-  // TAJUK PDF
 
   doc.setFontSize(18);
   doc.text('KP STORE ASMSB', 14, 15);
@@ -706,7 +689,6 @@ window.downloadSalesPDF = function() {
   doc.text(report.title, 14, 24);
 
   doc.setFontSize(10);
-
   doc.text('Tempoh: ' + report.period, 14, 31);
   doc.text('Jumlah Pesanan: ' + report.orderCount, 14, 37);
   doc.text('Jumlah Unit Terjual: ' + report.totalUnits, 14, 43);
@@ -714,35 +696,22 @@ window.downloadSalesPDF = function() {
   doc.text('Pending: RM ' + rm(report.pendingSales), 14, 55);
   doc.text('Completed: RM ' + rm(report.completedSales), 14, 61);
 
-  // JADUAL STAFF
+  if (typeof doc.autoTable !== 'function') {
+    alert('Plugin AutoTable belum dimuatkan. Sila semak index.html.');
+    return;
+  }
 
   doc.autoTable({
     startY: 68,
-
     head: [[
-      'Nama Staff',
-      'Pesanan',
-      'Unit',
-      'Pending (RM)',
-      'Completed (RM)',
-      'Jumlah (RM)'
+      'Nama Staff', 'Pesanan', 'Unit',
+      'Pending (RM)', 'Completed (RM)', 'Jumlah (RM)'
     ]],
-
     body: report.staffRows,
-
     theme: 'grid',
-
-    styles: {
-      fontSize: 8,
-      cellPadding: 2
-    },
-
-    headStyles: {
-      fillColor: [150, 30, 30]
-    }
+    styles: { fontSize: 8, cellPadding: 2 },
+    headStyles: { fillColor: [150, 30, 30] }
   });
-
-  // JADUAL PRODUK
 
   let y = doc.lastAutoTable.finalY + 10;
 
@@ -752,42 +721,25 @@ window.downloadSalesPDF = function() {
   }
 
   doc.setFontSize(13);
-
   doc.text('LAPORAN PRODUK DIJUAL', 14, y);
 
   doc.autoTable({
     startY: y + 5,
-
     head: [[
-      'Nama Produk',
-      'Unit Terjual',
-      'Pesanan',
-      'Nilai Jualan (RM)'
+      'Nama Produk', 'Unit Terjual',
+      'Bilangan Order', 'Nilai Jualan (RM)'
     ]],
-
     body: report.productRows,
-
     theme: 'grid',
-
-    styles: {
-      fontSize: 9,
-      cellPadding: 2
-    },
-
-    headStyles: {
-      fillColor: [150, 30, 30]
-    }
+    styles: { fontSize: 9, cellPadding: 2 },
+    headStyles: { fillColor: [150, 30, 30] }
   });
-
-  // FOOTER SETIAP HALAMAN
 
   const pageCount = doc.internal.getNumberOfPages();
 
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
-
     doc.setFontSize(8);
-
     doc.text(
       'KP STORE ASMSB | Halaman ' + i + ' / ' + pageCount,
       14,
@@ -796,7 +748,6 @@ window.downloadSalesPDF = function() {
   }
 
   const safePeriod = report.period.replace(/[^0-9-]/g, '_');
-
   doc.save('KP_STORE_Laporan_' + safePeriod + '.pdf');
 };
 
@@ -805,42 +756,32 @@ window.downloadSalesPDF = function() {
 // ======================================================
 
 window.filterOrders = function(status) {
+  currentFilter = status;
+
+  const container = $('orders');
+  if (!container) return;
+
   let list = window.allOrders || [];
 
   if (status !== 'All') {
     list = list.filter(x => x.status === status);
   }
 
-  $('orders').innerHTML = list.map(x => {
+  container.innerHTML = list.map(x => {
     const orderItems = (window.allOrderItems || [])
       .filter(i => i.order_id === x.id);
 
-    const date = new Date(x.created_at).toLocaleString(
-      'ms-MY',
-      {
-        timeZone: 'Asia/Kuala_Lumpur'
-      }
-    );
+    const date = new Date(x.created_at).toLocaleString('ms-MY', {
+      timeZone: 'Asia/Kuala_Lumpur'
+    });
 
     return `
       <article class="product">
-
         <h3>Order ${esc(x.order_number || x.id)}</h3>
 
-        <p>
-          <strong>Nama:</strong>
-          ${esc(x.customer_name)}
-        </p>
-
-        <p>
-          <strong>Telefon:</strong>
-          ${esc(x.customer_phone)}
-        </p>
-
-        <p>
-          <strong>Tarikh:</strong>
-          ${esc(date)}
-        </p>
+        <p><strong>Nama:</strong> ${esc(x.customer_name)}</p>
+        <p><strong>Telefon:</strong> ${esc(x.customer_phone)}</p>
+        <p><strong>Tarikh:</strong> ${esc(date)}</p>
 
         <hr>
 
@@ -848,50 +789,34 @@ window.filterOrders = function(status) {
 
         ${
           orderItems.map(i => `
-            <div class="row">
-              <span>
-                ${esc(i.product_name)} × ${i.quantity}
-              </span>
-
+            <div class="cart-item">
+              <span>${esc(i.product_name)} × ${i.quantity}</span>
               <strong>RM ${rm(i.line_total)}</strong>
             </div>
-          `).join('')
+          `).join('') || '<p>Item tidak tersedia.</p>'
         }
 
         <hr>
 
         <h3>Jumlah RM ${rm(x.total)}</h3>
-
-        <p>
-          Status:
-          <strong>${esc(x.status)}</strong>
-        </p>
+        <p>Status: <strong>${esc(x.status)}</strong></p>
 
         ${
           x.status === 'Pending'
-            ? `
-              <button onclick="complete('${x.id}')">
-                Tandakan Completed
-              </button>
-            `
+            ? `<button onclick="window.complete('${x.id}')">Tandakan Completed</button>`
             : '<span>Pesanan Selesai</span>'
         }
-
       </article>
     `;
   }).join('') || 'Tiada pesanan untuk status ini.';
 };
 
 // ======================================================
-// TUKAR STATUS PESANAN
+// STATUS PESANAN
 // ======================================================
 
 window.complete = async function(id) {
-  if (!confirm(
-    'Adakah anda pasti mahu menukar status pesanan kepada Completed?'
-  )) {
-    return;
-  }
+  if (!confirm('Tukar status pesanan kepada Completed?')) return;
 
   const r = await db
     .from('orders')
@@ -904,24 +829,17 @@ window.complete = async function(id) {
   }
 
   alert('Status pesanan berjaya dikemaskini.');
-
-  adminView();
+  await adminView();
 };
 
 // ======================================================
 // EDIT STOK
 // ======================================================
 
-window.stock = async (id, n) => {
+window.stock = async function(id, n) {
   const v = prompt('Stok baru', n);
 
-  if (
-    v === null ||
-    !Number.isInteger(+v) ||
-    +v < 0
-  ) {
-    return;
-  }
+  if (v === null || !Number.isInteger(+v) || +v < 0) return;
 
   const r = await db
     .from('products')
@@ -929,10 +847,10 @@ window.stock = async (id, n) => {
     .eq('id', id);
 
   if (r.error) {
-    alert(r.error.message);
+    alert('Ralat stok: ' + r.error.message);
   } else {
-    adminView();
-    load();
+    await adminView();
+    await load();
   }
 };
 
