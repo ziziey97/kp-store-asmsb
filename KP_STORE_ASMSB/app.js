@@ -26,6 +26,139 @@ $('search').oninput=render;$('category').onchange=render;$('cartBtn').onclick=()
 $('submit').onclick=async()=>{let name=$('name').value.trim(),phone=$('phone').value.trim(),entries=Object.entries(cart);if(!name||!phone||!entries.length){alert('Isi nama, telefon dan cart.');return}let payload={customer_name:name,phone,items:entries.map(([product_id,quantity])=>({product_id,quantity}))};let r=await db.rpc('kp_checkout',{payload});if(r.error){alert('Pesanan tidak berjaya: '+r.error.message);return}let oid=r.data?.order_id||r.data?.id||'';let details=entries.map(([id,n])=>{let p=products.find(x=>x.id===id);return `- ${p.name} x${n} RM ${rm(p.price*n)}`}).join('\n');let text=`KP STORE ASMSB\nOrder ${oid}\nNama: ${name}\nTelefon: ${phone}\n${details}\nJumlah RM ${$('total').textContent}\nStatus Pending`;window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(text),'_blank');cart={};refresh();load();alert('Pesanan direkodkan. Lengkapkan WhatsApp.')};
 $('login').onclick=async()=>{let r=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(r.error){alert(r.error.message);return}admin=true;adminView()};
 $('logout').onclick=async()=>{await db.auth.signOut();admin=false;$('admin').innerHTML=''};
-async function adminView(){let r=await db.from('products').select('*').order('name');$('admin').innerHTML='<h3>Stok produk</h3>'+r.data.map(p=>`<div class="row">${esc(p.name)} | stok ${p.stock}<button onclick="stock('${p.id}',${p.stock})">Edit</button></div>`).join('')+'<h3>Pesanan</h3><div id="orders"></div>';let o=await db.from('orders').select('*').order('created_at',{ascending:false});$('orders').innerHTML=(o.data||[]).map(x=>`<div class="row">${esc(x.customer_name)} RM ${rm(x.total)} ${esc(x.status)} <button onclick="complete('${x.id}')">Completed</button></div>`).join('')}
-window.stock=async(id,n)=>{let v=prompt('Stok baru',n);if(v===null||!Number.isInteger(+v)||+v<0)return;let r=await db.from('products').update({stock:+v}).eq('id',id);if(r.error)alert(r.error.message);else{adminView();load()}};
-window.complete=async id=>{let r=await db.from('orders').update({status:'Completed'}).eq('id',id);if(r.error)alert(r.error.message);else adminView()};load();
+
+async function adminView(){
+  const adminBox = $('admin');
+
+  adminBox.innerHTML = `
+    <h2>ORDER MANAGEMENT</h2>
+    <div class="row">
+      <button onclick="filterOrders('All')">Semua Pesanan</button>
+      <button onclick="filterOrders('Pending')">Pending</button>
+      <button onclick="filterOrders('Completed')">Completed</button>
+      <button onclick="adminView()">Refresh</button>
+    </div>
+    <div id="orderSummary"></div>
+    <div id="orders">Memuatkan pesanan...</div>
+    <hr>
+    <h3>STOK PRODUK</h3>
+    <div id="stockList">Memuatkan stok...</div>
+  `;
+
+  const p = await db.from('products')
+    .select('*')
+    .order('name');
+
+  if(p.error){
+    $('stockList').textContent = p.error.message;
+  }else{
+    $('stockList').innerHTML = (p.data||[]).map(x=>`
+      <div class="row">
+        <span>${esc(x.name)} | Stok: ${x.stock}</span>
+        <button onclick="stock('${x.id}',${x.stock})">Edit Stok</button>
+      </div>
+    `).join('');
+  }
+
+  const o = await db.from('orders')
+    .select('*')
+    .order('created_at',{ascending:false});
+
+  if(o.error){
+    $('orders').textContent = 'Ralat: '+o.error.message;
+    return;
+  }
+
+  const items = await db.from('order_items')
+    .select('*');
+
+  if(items.error){
+    $('orders').textContent = 'Ralat item: '+items.error.message;
+    return;
+  }
+
+  window.allOrders = o.data||[];
+  window.allOrderItems = items.data||[];
+
+  const pending = window.allOrders.filter(x=>x.status==='Pending').length;
+  const completed = window.allOrders.filter(x=>x.status==='Completed').length;
+
+  $('orderSummary').innerHTML = `
+    <div class="row">
+      <strong>Jumlah: ${window.allOrders.length}</strong>
+      <strong>Pending: ${pending}</strong>
+      <strong>Completed: ${completed}</strong>
+    </div>
+  `;
+
+  window.filterOrders('All');
+}
+
+window.filterOrders = function(status){
+  let list = window.allOrders||[];
+
+  if(status!=='All'){
+    list=list.filter(x=>x.status===status);
+  }
+
+  $('orders').innerHTML = list.map(x=>{
+    const orderItems = (window.allOrderItems||[])
+      .filter(i=>i.order_id===x.id);
+
+    const date = new Date(x.created_at).toLocaleString('ms-MY',{
+      timeZone:'Asia/Kuala_Lumpur'
+    });
+
+    return `
+      <article class="product">
+        <h3>Order ${esc(x.order_number||x.id)}</h3>
+        <p><strong>Nama:</strong> ${esc(x.customer_name)}</p>
+        <p><strong>Telefon:</strong> ${esc(x.customer_phone)}</p>
+        <p><strong>Tarikh:</strong> ${esc(date)}</p>
+
+        <hr>
+        <strong>ITEM PESANAN</strong>
+
+        ${orderItems.map(i=>`
+          <div class="row">
+            <span>
+              ${esc(i.product_name)} × ${i.quantity}
+            </span>
+            <strong>RM ${rm(i.line_total)}</strong>
+          </div>
+        `).join('')}
+
+        <hr>
+        <h3>Jumlah RM ${rm(x.total)}</h3>
+
+        <p>Status:
+          <strong>${esc(x.status)}</strong>
+        </p>
+
+        ${x.status==='Pending'
+          ? `<button onclick="complete('${x.id}')">
+               Tandakan Completed
+             </button>`
+          : '<span>Pesanan Selesai</span>'
+        }
+      </article>
+    `;
+  }).join('')||'Tiada pesanan untuk status ini.';
+};
+
+window.complete = async function(id){
+  if(!confirm('Adakah anda pasti mahu menukar status pesanan kepada Completed?')) return;
+
+  const r = await db.from('orders')
+    .update({status:'Completed'})
+    .eq('id',id);
+
+  if(r.error){
+    alert('Gagal kemas kini: '+r.error.message);
+    return;
+  }
+
+  alert('Status pesanan berjaya dikemaskini.');
+  adminView();
+};
+
