@@ -150,6 +150,15 @@ async function adminView() {
 
       <h3>STOK PRODUK</h3>
       <div id="stockList">Memuatkan stok...</div>
+
+      <hr>
+      <h3>URUS KATEGORI PRODUK</h3>
+      <p>Tambah kategori, ubah nama kategori, padam kategori, dan tetapkan kategori untuk produk.</p>
+      <div class="admin-tools">
+        <input id="newCategoryName" placeholder="Nama kategori baharu">
+        <button onclick="window.addCategory()">+ Tambah Kategori</button>
+      </div>
+      <div id="categoryList">Memuatkan kategori...</div>
     </section>
   `;
 
@@ -226,6 +235,7 @@ async function adminView() {
 
   window.filterOrders(currentFilter);
   window.renderSalesReport('daily');
+  await window.loadCategories();
 }
 
 window.adminView = adminView;
@@ -640,4 +650,165 @@ window.stock = async function(id, n) {
   } else {
     await adminView();
   }
+};
+
+// ======================================================
+// URUS KATEGORI PRODUK
+// Data kategori disimpan dalam jadual Supabase "categories".
+// products.category kekal sebagai ruangan kategori Staff.
+// ======================================================
+
+window.loadCategories = async function() {
+  const box = $('categoryList');
+  if (!box) return;
+
+  const [catsResult, productsResult] = await Promise.all([
+    db.from('categories').select('*').order('name'),
+    db.from('products').select('id,name,category').order('name')
+  ]);
+
+  if (catsResult.error) {
+    box.innerHTML = `<div class="error">Ralat kategori: ${esc(catsResult.error.message)}<br>
+      Pastikan SQL setup kategori telah dijalankan.</div>`;
+    return;
+  }
+  if (productsResult.error) {
+    box.innerHTML = `<div class="error">Ralat produk: ${esc(productsResult.error.message)}</div>`;
+    return;
+  }
+
+  const categories = catsResult.data || [];
+  const products = productsResult.data || [];
+
+  box.innerHTML = categories.map(cat => {
+    const count = products.filter(p => p.category === cat.name).length;
+    const options = `<option value="">-- Tiada kategori --</option>` +
+      categories.map(c => `<option value="${esc(c.name)}" ${pCategorySelected(c.name, products, cat.id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+    return `
+      <article class="product">
+        <div class="row">
+          <span><strong>${esc(cat.name)}</strong> <small>(${count} produk)</small></span>
+          <div class="admin-tools">
+            <button class="secondary" onclick="window.editCategory('${cat.id}','${esc(cat.name).replace(/'/g, '&#39;')}')">Edit Nama</button>
+            <button onclick="window.deleteCategory('${cat.id}','${esc(cat.name).replace(/'/g, '&#39;')}')">Padam</button>
+          </div>
+        </div>
+        <div class="row">
+          <label for="assign-${cat.id}">Tetapkan kategori kepada produk:</label>
+          <select id="assign-${cat.id}" onchange="window.assignProductCategory(this.value,'${cat.id}')" style="min-width:220px">
+            <option value="">Pilih produk</option>
+            ${products.map(p => `<option value="${p.id}">${esc(p.name)}${p.category ? ' — ' + esc(p.category) : ''}</option>`).join('')}
+          </select>
+        </div>
+      </article>`;
+  }).join('') || '<p>Belum ada kategori. Tambah kategori baharu di atas.</p>';
+
+  // Also provide a straightforward product-to-category assignment list
+  box.innerHTML += `
+    <div class="report-section">
+      <h4>TETAPKAN KATEGORI PRODUK</h4>
+      ${products.map(p => `
+        <div class="row">
+          <span>${esc(p.name)}</span>
+          <select onchange="window.setProductCategory('${p.id}',this.value)" style="min-width:190px">
+            <option value="">-- Tiada kategori --</option>
+            ${categories.map(c => `<option value="${esc(c.name)}" ${p.category === c.name ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+          </select>
+        </div>
+      `).join('') || '<p>Tiada produk.</p>'}
+    </div>`;
+};
+
+// Helper left intentionally simple; category display assignment uses the full product dropdown below.
+function pCategorySelected(categoryName, products, categoryId) {
+  return false;
+}
+
+window.addCategory = async function() {
+  const input = $('newCategoryName');
+  const name = (input?.value || '').trim();
+  if (!name) {
+    alert('Sila masukkan nama kategori.');
+    return;
+  }
+
+  const result = await db.from('categories').insert({ name });
+  if (result.error) {
+    alert('Kategori gagal ditambah: ' + result.error.message);
+    return;
+  }
+
+  input.value = '';
+  alert('Kategori berjaya ditambah.');
+  await window.loadCategories();
+};
+
+window.editCategory = async function(id, oldName) {
+  const name = prompt('Nama kategori baharu:', oldName);
+  if (name === null) return;
+  const newName = name.trim();
+  if (!newName) {
+    alert('Nama kategori tidak boleh kosong.');
+    return;
+  }
+  if (newName === oldName) return;
+
+  // Update category table, then synchronize products.category so Staff filter follows.
+  const catResult = await db.from('categories').update({ name: newName }).eq('id', id);
+  if (catResult.error) {
+    alert('Kategori gagal dikemaskini: ' + catResult.error.message);
+    return;
+  }
+
+  const productResult = await db.from('products').update({ category: newName }).eq('category', oldName);
+  if (productResult.error) {
+    alert('Nama kategori dikemas kini tetapi produk gagal diselaraskan: ' + productResult.error.message);
+    return;
+  }
+
+  alert('Nama kategori dan kategori produk berjaya dikemaskini.');
+  await window.loadCategories();
+  await adminView();
+};
+
+window.deleteCategory = async function(id, name) {
+  if (!confirm(`Padam kategori "${name}"? Produk dalam kategori ini akan ditetapkan kepada tiada kategori.`)) return;
+
+  const productResult = await db.from('products').update({ category: null }).eq('category', name);
+  if (productResult.error) {
+    alert('Gagal kosongkan kategori pada produk: ' + productResult.error.message);
+    return;
+  }
+
+  const catResult = await db.from('categories').delete().eq('id', id);
+  if (catResult.error) {
+    alert('Produk sudah dikosongkan kategorinya tetapi kategori gagal dipadam: ' + catResult.error.message);
+    return;
+  }
+
+  alert('Kategori berjaya dipadam.');
+  await window.loadCategories();
+  await adminView();
+};
+
+window.setProductCategory = async function(productId, categoryName) {
+  const value = categoryName || null;
+  const result = await db.from('products').update({ category: value }).eq('id', productId);
+  if (result.error) {
+    alert('Gagal menetapkan kategori produk: ' + result.error.message);
+    return;
+  }
+  alert('Kategori produk berjaya ditetapkan.');
+  await window.loadCategories();
+};
+
+window.assignProductCategory = async function(productId, categoryId) {
+  // Optional category-to-product selector on each category card.
+  if (!productId) return;
+  const cats = await db.from('categories').select('name').eq('id', categoryId).single();
+  if (cats.error) {
+    alert('Gagal mendapatkan kategori: ' + cats.error.message);
+    return;
+  }
+  await window.setProductCategory(productId, cats.data.name);
 };
