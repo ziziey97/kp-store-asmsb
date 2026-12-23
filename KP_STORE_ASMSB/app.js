@@ -23,7 +23,6 @@ async function load() {
     if (r.error) { notice.textContent = 'Ralat produk: ' + r.error.message; return; }
     products = r.data || [];
 
-    // Kategori daripada ruangan products.category; kategori yang ada produk sahaja ditunjukkan.
     const category = $('category');
     const cats = [...new Set(products.map(p => String(p.category || '').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ms'));
     const selected = category.value;
@@ -37,7 +36,7 @@ async function load() {
   } catch (e) { notice.textContent = 'Ralat: ' + e.message; }
 }
 
-// PAPAR PRODUK
+// PAPAR PRODUK DENGAN GAMBAR
 function render() {
   const container = $('products');
   const q = ($('search').value || '').toLowerCase();
@@ -46,6 +45,9 @@ function render() {
 
   container.innerHTML = list.map(p => `
     <article class="product">
+      ${p.image_url
+        ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" style="width:100%;height:190px;object-fit:contain;background:#fff;border-radius:10px;margin-bottom:10px">`
+        : `<div style="width:100%;height:190px;display:flex;align-items:center;justify-content:center;background:#f1f1f1;border-radius:10px;margin-bottom:10px;color:#777;font-size:13px">Gambar belum tersedia</div>`}
       <h3>${esc(p.name)}</h3>
       <small>${esc(p.category || 'ADABI')}</small>
       <div class="price">RM ${rm(p.price)}</div>
