@@ -53,12 +53,14 @@ header{
 }
 
 .header-text{text-align:center}
+
 .header-text h1{
   margin:0;
   font-size:36px;
   font-weight:900;
   letter-spacing:1px;
 }
+
 .header-text p{
   margin:10px 0 0;
   font-size:17px;
@@ -100,6 +102,7 @@ input,select,button{
   padding:10px 12px;
   border:1px solid #ccd1d8;
 }
+
 input,select{background:#fff}
 
 button{
@@ -109,9 +112,13 @@ button{
   font-weight:700;
   cursor:pointer;
 }
+
 button:hover{background:#920e16}
 button:disabled{background:#999;cursor:not-allowed}
+
 .secondary{background:#555}
+.secondary:hover{background:#333}
+
 .hidden{display:none!important}
 
 .auth-card{
@@ -123,34 +130,41 @@ button:disabled{background:#999;cursor:not-allowed}
   box-shadow:0 5px 20px #0002;
   border-top:5px solid #b5121b;
 }
+
 .auth-card h2{
   text-align:center;
   color:#b5121b;
   margin-top:0;
 }
+
 .auth-card input{
   width:100%;
   margin:7px 0;
 }
+
 .auth-card button{
   width:100%;
   margin-top:10px;
 }
+
 .auth-switch{
   text-align:center;
   margin-top:16px;
 }
+
 .auth-switch button{
   background:transparent;
   color:#b5121b;
   text-decoration:underline;
   padding:3px;
 }
+
 .auth-message{
   margin-top:12px;
   font-weight:bold;
   line-height:1.5;
 }
+
 .user-bar{
   background:#ffffffed;
   padding:12px 15px;
@@ -177,33 +191,92 @@ button:disabled{background:#999;cursor:not-allowed}
   margin-bottom:12px;
   border:1px solid #f0e4d6;
 }
+
 .product h3{margin:0 0 8px}
+
 .price,.total{
   color:#b5121b;
   font-weight:bold;
   font-size:20px;
 }
+
 .out{color:#b5121b;font-weight:bold}
 
+/* HALAMAN CART BERASINGAN */
 .cart{
-  background:#fff;
-  padding:20px;
-  margin-top:22px;
-  border-radius:12px;
+  background:#ffffffed;
+  padding:22px;
+  margin-top:15px;
+  border-radius:14px;
   box-shadow:0 4px 15px #0002;
   border-top:5px solid #b5121b;
 }
 
-.row{
-  display:flex;
+.cart h2{
+  color:#b5121b;
+  margin-top:0;
+}
+
+.cart-empty{
+  text-align:center;
+  padding:35px 15px;
+  color:#777;
+  font-size:17px;
+}
+
+.cart-empty .empty-icon{
+  font-size:48px;
+  margin-bottom:12px;
+}
+
+.cart-item{
+  display:grid;
+  grid-template-columns:1fr auto;
+  gap:15px;
   align-items:center;
-  justify-content:space-between;
-  gap:12px;
-  flex-wrap:wrap;
-  padding:9px 0;
+  padding:15px 0;
   border-bottom:1px solid #eee;
 }
-.row input{width:85px}
+
+.cart-item-name{
+  font-weight:bold;
+  margin-bottom:6px;
+}
+
+.cart-item-price{
+  color:#b5121b;
+  font-weight:bold;
+}
+
+.cart-quantity{
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+
+.cart-quantity input{
+  width:75px;
+  text-align:center;
+}
+
+.cart-remove{
+  background:#777;
+  padding:8px 10px;
+}
+
+.cart-summary{
+  background:#fff5f5;
+  border:1px solid #f2d1d1;
+  border-radius:10px;
+  padding:18px;
+  margin-top:20px;
+}
+
+.cart-summary .total{
+  display:flex;
+  justify-content:space-between;
+  font-size:23px;
+}
 
 .checkout-fields{
   display:grid;
@@ -211,6 +284,7 @@ button:disabled{background:#999;cursor:not-allowed}
   gap:10px;
   margin:12px 0;
 }
+
 .checkout-fields input{width:100%}
 
 .notice{padding:10px 0}
@@ -233,6 +307,17 @@ footer{
   .header-logo{width:65px;height:65px}
   .header-text h1{font-size:22px}
   .header-text p{font-size:12px}
+
+  .cart{padding:15px}
+
+  .cart-item{
+    grid-template-columns:1fr;
+    gap:10px;
+  }
+
+  .cart-quantity{
+    flex-wrap:wrap;
+  }
 }
 </style>
 </head>
@@ -291,7 +376,7 @@ footer{
 
 </section>
 
-<!-- STORE -->
+<!-- STORE STAFF -->
 <section id="storeSection" class="hidden">
 
   <div class="user-bar">
@@ -302,39 +387,56 @@ footer{
     <button id="logoutBtn" class="secondary">LOGOUT</button>
   </div>
 
-  <div class="toolbar">
-    <input id="search" placeholder="Cari nama produk..." style="flex:1;min-width:170px">
+  <!-- HALAMAN PRODUK -->
+  <div id="storePage">
 
-    <select id="category">
-      <option value="">Semua kategori</option>
-    </select>
+    <div class="toolbar">
+      <input id="search" placeholder="Cari nama produk..." style="flex:1;min-width:170px">
 
-    <button id="cartBtn">🛒 Cart (<span id="count">0</span>)</button>
+      <select id="category">
+        <option value="">Semua kategori</option>
+      </select>
+
+      <button id="cartBtn">🛒 CART (<span id="count">0</span>)</button>
+    </div>
+
+    <div id="notice" class="notice"></div>
+
+    <div id="products" class="products">Memuatkan produk...</div>
+
   </div>
 
-  <div id="notice" class="notice"></div>
+  <!-- HALAMAN CART BERASINGAN -->
+  <section id="cartPage" class="cart hidden">
 
-  <div id="products" class="products">Memuatkan produk...</div>
+    <button id="close" class="secondary">← KEMBALI KE STORE</button>
 
-  <section id="cart" class="cart hidden">
-    <h2>🛒 Shopping Cart</h2>
+    <h2 style="margin-top:20px">🛒 SHOPPING CART</h2>
 
-    <button id="close" class="secondary">Tutup Cart</button>
+    <p style="color:#666">Semak produk dan kuantiti sebelum menghantar pesanan.</p>
 
     <div id="items"></div>
 
-    <div class="total">
-      Jumlah: RM <span id="total">0.00</span>
+    <div class="cart-summary">
+
+      <div class="total">
+        <span>JUMLAH PESANAN</span>
+        <span>RM <span id="total">0.00</span></span>
+      </div>
+
+      <h3>Maklumat Pembeli</h3>
+
+      <div class="checkout-fields">
+        <input id="name" placeholder="Nama Staff">
+        <input id="phone" type="tel" placeholder="No. Telefon">
+      </div>
+
+      <button id="submit" style="width:100%;padding:14px">
+        HANTAR PESANAN
+      </button>
+
     </div>
 
-    <h3>Maklumat Pembeli</h3>
-
-    <div class="checkout-fields">
-      <input id="name" placeholder="Nama Staff">
-      <input id="phone" type="tel" placeholder="No. Telefon">
-    </div>
-
-    <button id="submit" style="width:100%">HANTAR PESANAN</button>
   </section>
 
 </section>
