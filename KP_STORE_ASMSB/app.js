@@ -21,6 +21,20 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
 
 const rm = n => Number(n || 0).toFixed(2);
 
+// PAPAR HALAMAN STORE
+function showStorePage() {
+  $('storePage').classList.remove('hidden');
+  $('cartPage').classList.add('hidden');
+}
+
+// PAPAR HALAMAN CART
+function showCartPage() {
+  $('storePage').classList.add('hidden');
+  $('cartPage').classList.remove('hidden');
+
+  refresh();
+}
+
 // TUKAR PAPARAN LOGIN / DAFTAR
 function showLoginForm() {
   $('loginForm').classList.remove('hidden');
@@ -53,6 +67,8 @@ function showStore(user) {
   $('name').value = staffName;
   $('phone').value = staffPhone;
 
+  showStorePage();
+
   load();
 }
 
@@ -62,13 +78,12 @@ function showAuth() {
 
   $('authSection').classList.remove('hidden');
   $('storeSection').classList.add('hidden');
-  $('cart').classList.add('hidden');
 
   cart = {};
   products = [];
 
   $('count').textContent = '0';
-  $('items').innerHTML = 'Cart kosong';
+  $('items').innerHTML = '';
   $('total').textContent = '0.00';
 
   showLoginForm();
@@ -236,6 +251,7 @@ async function load() {
     products = r.data || [];
 
     const category = $('category');
+
     const cats = [
       ...new Set(
         products
@@ -264,7 +280,7 @@ async function load() {
   }
 }
 
-// PAPAR PRODUK DENGAN GAMBAR
+// PAPAR PRODUK
 function render() {
   const container = $('products');
   const q = ($('search').value || '').toLowerCase();
@@ -299,7 +315,7 @@ function render() {
   `).join('') || 'Produk belum ditambah.';
 }
 
-// CART
+// TAMBAH PRODUK KE CART
 window.add = id => {
   const p = products.find(x => x.id === id);
 
@@ -308,9 +324,11 @@ window.add = id => {
   cart[id] = Math.min((cart[id] || 0) + 1, p.stock);
 
   refresh();
-  $('cart').classList.remove('hidden');
+
+  // Kekal di halaman produk selepas tambah ke cart
 };
 
+// UBAH KUANTITI
 window.qty = (id, n) => {
   const p = products.find(x => x.id === id);
 
@@ -327,10 +345,35 @@ window.qty = (id, n) => {
   refresh();
 };
 
+// BUANG PRODUK DARIPADA CART
+window.removeCartItem = id => {
+  delete cart[id];
+  refresh();
+};
+
+// REFRESH CART
 function refresh() {
   const entries = Object.entries(cart);
 
-  $('count').textContent = entries.reduce((s, [, n]) => s + n, 0);
+  const totalCount = entries.reduce((s, [, n]) => s + n, 0);
+
+  $('count').textContent = totalCount;
+
+  if (!entries.length) {
+    $('items').innerHTML = `
+      <div class="cart-empty">
+        <div class="empty-icon">🛒</div>
+        <div>Cart anda masih kosong.</div>
+        <p>Sila kembali ke Store dan pilih produk ADABI.</p>
+      </div>
+    `;
+
+    $('total').textContent = '0.00';
+    $('submit').disabled = true;
+    return;
+  }
+
+  $('submit').disabled = false;
 
   $('items').innerHTML = entries.map(([id, n]) => {
     const p = products.find(x => x.id === id);
@@ -338,30 +381,59 @@ function refresh() {
     if (!p) return '';
 
     return `
-      <div class="row">
-        <span>${esc(p.name)} - RM ${rm(p.price)}</span>
-        <input type="number" min="0" max="${p.stock}"
-          value="${n}" onchange="qty('${id}',this.value)">
+      <div class="cart-item">
+
+        <div>
+          <div class="cart-item-name">${esc(p.name)}</div>
+          <div class="cart-item-price">
+            RM ${rm(p.price)} × ${n}
+          </div>
+          <div style="margin-top:5px;font-weight:bold">
+            Subjumlah: RM ${rm(Number(p.price) * n)}
+          </div>
+        </div>
+
+        <div class="cart-quantity">
+          <input
+            type="number"
+            min="0"
+            max="${p.stock}"
+            value="${n}"
+            onchange="qty('${id}',this.value)"
+          >
+
+          <button
+            class="cart-remove"
+            onclick="removeCartItem('${id}')"
+          >
+            BUANG
+          </button>
+        </div>
+
       </div>
     `;
-  }).join('') || 'Cart kosong';
+  }).join('');
 
-  $('total').textContent = rm(entries.reduce((s, [id, n]) => {
+  const total = entries.reduce((s, [id, n]) => {
     const p = products.find(x => x.id === id);
     return s + (p ? Number(p.price) * n : 0);
-  }, 0));
+  }, 0);
+
+  $('total').textContent = rm(total);
 }
 
 // EVENT STORE
 $('search').oninput = render;
 $('category').onchange = render;
 
+// BUKA HALAMAN CART BERASINGAN
 $('cartBtn').onclick = () => {
-  $('cart').classList.toggle('hidden');
+  showCartPage();
 };
 
+// KEMBALI KE STORE
 $('close').onclick = () => {
-  $('cart').classList.add('hidden');
+  showStorePage();
 };
 
 // CHECKOUT WHATSAPP
@@ -430,6 +502,8 @@ Status Pending`;
     refresh();
 
     await load();
+
+    showStorePage();
 
     alert('Pesanan direkodkan. Lengkapkan WhatsApp.');
 
