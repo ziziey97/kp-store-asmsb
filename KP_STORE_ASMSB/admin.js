@@ -182,10 +182,25 @@ async function adminView() {
     $('stockList').textContent = 'Ralat stok: ' + p.error.message;
   } else {
     $('stockList').innerHTML = (p.data || []).map(x => `
-      <div class="row">
-        <span>${esc(x.name)} | Stok: ${x.stock}</span>
-        <button onclick="window.stock('${x.id}',${x.stock})">Edit Stok</button>
-      </div>
+      <article class="product">
+        <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap">
+          ${x.image_url
+            ? `<img src="${esc(x.image_url)}" alt="${esc(x.name)}" style="width:72px;height:72px;object-fit:contain;background:#fff;border:1px solid #ddd;border-radius:8px;padding:4px">`
+            : `<div style="width:72px;height:72px;display:flex;align-items:center;justify-content:center;background:#f1f1f1;border:1px solid #ddd;border-radius:8px;font-size:11px;color:#777">Tiada gambar</div>`}
+          <div style="flex:1;min-width:180px">
+            <strong>${esc(x.name)}</strong><br>
+            <span>RM ${rm(x.price)} | Stok: ${x.stock}</span><br>
+            <small>${esc(x.category || 'Tiada kategori')}</small>
+          </div>
+          <button onclick="window.stock('${x.id}',${x.stock})">Edit Stok</button>
+        </div>
+        <div class="admin-tools" style="margin-top:10px">
+          <label style="font-weight:bold">Gambar produk:
+            <input type="file" accept="image/*" onchange="window.uploadProductImage('${x.id}',this)">
+          </label>
+          ${x.image_url ? `<button class="secondary" onclick="window.removeProductImage('${x.id}')">Buang Gambar</button>` : ''}
+        </div>
+      </article>
     `).join('') || 'Tiada produk.';
   }
 
@@ -821,6 +836,72 @@ window.assignProductCategory = async function(productId, categoryId) {
     return;
   }
   await window.setProductCategory(productId, cats.data.name);
+};
+
+
+// ======================================================
+// UPLOAD / REMOVE GAMBAR PRODUK (SUPABASE STORAGE)
+// Bucket awam yang digunakan: product-images
+// Ruangan products.image_url menyimpan URL gambar.
+// ======================================================
+
+window.uploadProductImage = async function(productId, input) {
+  const file = input?.files?.[0];
+  if (!file) return;
+
+  if (!file.type || !file.type.startsWith('image/')) {
+    alert('Sila pilih fail gambar sahaja.');
+    input.value = '';
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    alert('Saiz gambar maksimum ialah 5MB.');
+    input.value = '';
+    return;
+  }
+
+  input.disabled = true;
+  try {
+    const extFromName = file.name.split('.').pop()?.toLowerCase();
+    const ext = ['jpg','jpeg','png','webp','gif'].includes(extFromName) ? extFromName : 'jpg';
+    const filePath = `${productId}/${Date.now()}.${ext}`;
+
+    const uploadResult = await db.storage
+      .from('product-images')
+      .upload(filePath, file, { upsert: true, contentType: file.type });
+
+    if (uploadResult.error) {
+      throw new Error('Upload Storage gagal: ' + uploadResult.error.message + '. Semak bucket product-images dan polisi Storage.');
+    }
+
+    const publicResult = db.storage.from('product-images').getPublicUrl(filePath);
+    const imageUrl = publicResult?.data?.publicUrl;
+    if (!imageUrl) throw new Error('URL gambar tidak dapat diperoleh. Pastikan bucket ialah Public.');
+
+    const updateResult = await db.from('products').update({ image_url: imageUrl }).eq('id', productId);
+    if (updateResult.error) {
+      throw new Error('Gambar sudah diupload tetapi ruangan image_url gagal disimpan: ' + updateResult.error.message + '. Jalankan SQL tambah image_url.');
+    }
+
+    alert('Gambar produk berjaya dimuat naik.');
+    await adminView();
+  } catch (e) {
+    alert('Upload gambar gagal: ' + e.message);
+  } finally {
+    input.disabled = false;
+    input.value = '';
+  }
+};
+
+window.removeProductImage = async function(productId) {
+  if (!confirm('Buang pautan gambar produk ini?')) return;
+  const result = await db.from('products').update({ image_url: null }).eq('id', productId);
+  if (result.error) {
+    alert('Gagal buang gambar: ' + result.error.message);
+    return;
+  }
+  alert('Gambar produk dibuang daripada paparan.');
+  await adminView();
 };
 
 // ======================================================
