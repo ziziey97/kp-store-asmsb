@@ -1,24 +1,51 @@
-create extension if not exists pgcrypto;
-create table if not exists public.admins(user_id uuid primary key references auth.users(id) on delete cascade);
-create table if not exists public.products(id uuid primary key default gen_random_uuid(),name text not null,category text,price numeric(10,2) not null default 0 check(price>=0),stock integer not null default 0 check(stock>=0),active boolean not null default true,created_at timestamptz default now());
-create table if not exists public.orders(id uuid primary key default gen_random_uuid(),customer_name text not null,phone text not null,total numeric(10,2) not null default 0,status text not null default 'Pending' check(status in ('Pending','Completed')),created_at timestamptz default now());
-create table if not exists public.order_items(id uuid primary key default gen_random_uuid(),order_id uuid references public.orders(id) on delete cascade,product_id uuid references public.products(id),product_name text not null,quantity int not null check(quantity>0),unit_price numeric(10,2) not null,line_total numeric(10,2) not null);
-create or replace function public.is_kp_admin() returns boolean language sql stable security definer set search_path=public as $$select exists(select 1 from public.admins where user_id=auth.uid())$$;
-alter table public.products enable row level security;alter table public.orders enable row level security;alter table public.order_items enable row level security;alter table public.admins enable row level security;
-create policy "Products public read" on public.products for select using(active or public.is_kp_admin());
-create policy "Products admin all" on public.products for all using(public.is_kp_admin()) with check(public.is_kp_admin());
-create policy "Orders admin read" on public.orders for select using(public.is_kp_admin());
-create policy "Orders admin update" on public.orders for update using(public.is_kp_admin()) with check(public.is_kp_admin());
-create policy "Items admin read" on public.order_items for select using(public.is_kp_admin());
-create policy "Admins self read" on public.admins for select using(user_id=auth.uid());
-create or replace function public.kp_checkout(payload jsonb) returns jsonb language plpgsql security definer set search_path=public as $$
-declare oid uuid; item jsonb; p public.products%rowtype; q int; tot numeric(10,2):=0; nm text; ph text;
-begin nm:=trim(payload->>'customer_name');ph:=trim(payload->>'phone');if coalesce(nm,'')='' or coalesce(ph,'')='' then raise exception 'Nama dan telefon diperlukan';end if;
-if jsonb_typeof(payload->'items')<>'array' or jsonb_array_length(payload->'items')=0 then raise exception 'Cart kosong';end if;
-insert into public.orders(customer_name,phone,total,status) values(nm,ph,0,'Pending') returning id into oid;
-for item in select value from jsonb_array_elements(payload->'items') loop q:=(item->>'quantity')::int;if q<=0 then raise exception 'Kuantiti tidak sah';end if;
-select * into p from public.products where id=(item->>'product_id')::uuid and active=true for update;if not found then raise exception 'Produk tidak ditemui';end if;if p.stock<q then raise exception 'Stok tidak cukup untuk '||p.name;end if;
-update public.products set stock=stock-q where id=p.id;tot:=tot+p.price*q;
-insert into public.order_items(order_id,product_id,product_name,quantity,unit_price,line_total) values(oid,p.id,p.name,q,p.price,p.price*q);end loop;
-update public.orders set total=tot where id=oid;return jsonb_build_object('order_id',oid,'total',tot,'status','Pending');end $$;
-grant usage on schema public to anon,authenticated;grant select on public.products to anon,authenticated;grant select,update on public.products to authenticated;grant select,update on public.orders to authenticated;grant select on public.order_items to authenticated;grant execute on function public.kp_checkout(jsonb) to anon,authenticated;
+-- KP STORE ASMSB: setup jadual kategori
+-- Jalankan sekali sahaja di Supabase SQL Editor.
+create table if not exists public.categories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  created_at timestamptz not null default now()
+);
+
+-- Salin kategori sedia ada dari products.category ke jadual categories
+insert into public.categories (name)
+select distinct trim(category)
+from public.products
+where category is not null and trim(category) <> ''
+on conflict (name) do nothing;
+
+alter table public.categories enable row level security;
+
+-- Staff/pembeli boleh membaca kategori untuk penapis produk
+drop policy if exists "categories_read_all" on public.categories;
+create policy "categories_read_all"
+on public.categories for select
+to anon, authenticated
+using (true);
+
+-- Admin authenticated users boleh mengurus kategori
+drop policy if exists "categories_admin_insert" on public.categories;
+create policy "categories_admin_insert"
+on public.categories for insert
+to authenticated
+with check (
+  exists (select 1 from public.admins a where a.user_id = auth.uid())
+);
+
+drop policy if exists "categories_admin_update" on public.categories;
+create policy "categories_admin_update"
+on public.categories for update
+to authenticated
+using (
+  exists (select 1 from public.admins a where a.user_id = auth.uid())
+)
+with check (
+  exists (select 1 from public.admins a where a.user_id = auth.uid())
+);
+
+drop policy if exists "categories_admin_delete" on public.categories;
+create policy "categories_admin_delete"
+on public.categories for delete
+to authenticated
+using (
+  exists (select 1 from public.admins a where a.user_id = auth.uid())
+);
