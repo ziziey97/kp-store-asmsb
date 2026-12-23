@@ -1,322 +1,287 @@
-
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ms">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+
 <title>KP STORE ASMSB - Staff</title>
 
 <style>
-*{box-sizing:border-box}
-
-body{
-  margin:0;
-  font:15px Arial,sans-serif;
-  color:#20242a;
-  background-image:url("adabi-background.png");
-  background-repeat:no-repeat;
-  background-position:center top;
-  background-size:cover;
-  background-attachment:fixed;
+* {
+  box-sizing: border-box;
 }
 
-header{
-  position:relative;
-  overflow:hidden;
-  background:linear-gradient(115deg,#a90008 0%,#d9000b 55%,#f01822 100%);
-  color:#fff;
-  padding:22px 25px;
-  text-align:center;
-  box-shadow:0 4px 12px #0002;
-  border-bottom:4px solid #f5c542;
+body {
+  margin: 0;
+  font: 15px Arial, sans-serif;
+  color: #20242a;
+  background: #f3f5f8;
+  background-image: url("adabi-background.png");
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
 }
 
-.header-content{
-  max-width:1200px;
-  margin:auto;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:25px;
-  position:relative;
-  z-index:2;
+header {
+  background: #b5121b;
+  color: white;
+  padding: 20px 16px;
+  text-align: center;
 }
 
-.header-logo{
-  width:100px;
-  height:100px;
-  object-fit:contain;
-  background:#fff;
-  border-radius:5px;
-  padding:4px;
-  flex-shrink:0;
+header img {
+  width: 150px;
+  max-width: 80%;
+  height: auto;
+  object-fit: contain;
+  margin-bottom: 8px;
 }
 
-.header-text{text-align:center}
-
-.header-text h1{
-  margin:0;
-  font-size:36px;
-  font-weight:900;
-  letter-spacing:1px;
+header h1 {
+  margin: 5px 0;
+  font-size: 25px;
 }
 
-.header-text p{
-  margin:10px 0 0;
-  font-size:17px;
-  font-weight:bold;
+header p {
+  margin: 5px 0;
 }
 
-header:after{
-  content:"";
-  position:absolute;
-  bottom:-20px;
-  left:-5%;
-  width:110%;
-  height:35px;
-  background:#f5c542;
-  border-radius:50%;
-  opacity:.9;
+.container {
+  width: 100%;
+  max-width: 1100px;
+  margin: 25px auto;
+  padding: 0 15px;
 }
 
-.container{
-  max-width:1200px;
-  margin:auto;
-  padding:20px;
+.card {
+  background: white;
+  border-radius: 14px;
+  padding: 22px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 15px rgba(0,0,0,.08);
 }
 
-.toolbar{
-  display:flex;
-  gap:10px;
-  flex-wrap:wrap;
-  margin-bottom:18px;
-  padding:15px;
-  background:#ffffffed;
-  border-radius:12px;
-  box-shadow:0 3px 12px #00000012;
+.auth-card {
+  max-width: 450px;
+  margin: 25px auto;
 }
 
-input,select,button{
-  font:inherit;
-  border-radius:7px;
-  padding:10px 12px;
-  border:1px solid #ccd1d8;
+h2 {
+  margin-top: 0;
+  color: #b5121b;
 }
 
-input,select{background:#fff}
-
-button{
-  background:#b5121b;
-  color:#fff;
-  border:0;
-  font-weight:700;
-  cursor:pointer;
+h3 {
+  margin-top: 0;
 }
 
-button:hover{background:#920e16}
-button:disabled{background:#999;cursor:not-allowed}
-
-.secondary{background:#555}
-.secondary:hover{background:#333}
-
-.hidden{display:none!important}
-
-.auth-card{
-  max-width:480px;
-  margin:35px auto;
-  background:#ffffffed;
-  padding:25px;
-  border-radius:15px;
-  box-shadow:0 5px 20px #0002;
-  border-top:5px solid #b5121b;
+input,
+select,
+button {
+  width: 100%;
+  padding: 12px;
+  margin: 7px 0;
+  border-radius: 8px;
+  font-size: 15px;
 }
 
-.auth-card h2{
-  text-align:center;
-  color:#b5121b;
-  margin-top:0;
+input,
+select {
+  border: 1px solid #d4d8de;
+  background: white;
 }
 
-.auth-card input{
-  width:100%;
-  margin:7px 0;
+button {
+  border: none;
+  background: #b5121b;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
 }
 
-.auth-card button{
-  width:100%;
-  margin-top:10px;
+button:hover {
+  opacity: .9;
 }
 
-.auth-switch{
-  text-align:center;
-  margin-top:16px;
+button:disabled {
+  background: #999;
+  cursor: not-allowed;
 }
 
-.auth-switch button{
-  background:transparent;
-  color:#b5121b;
-  text-decoration:underline;
-  padding:3px;
+.secondary-btn {
+  background: #555;
 }
 
-.auth-message{
-  margin-top:12px;
-  font-weight:bold;
-  line-height:1.5;
+.link-btn {
+  background: transparent;
+  color: #b5121b;
+  padding: 5px;
+  margin: 5px 0;
+  text-decoration: underline;
 }
 
-.user-bar{
-  background:#ffffffed;
-  padding:12px 15px;
-  border-radius:10px;
-  margin-bottom:15px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  flex-wrap:wrap;
-  gap:10px;
+.message {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  display: none;
+  overflow-wrap: anywhere;
 }
 
-.products{
-  display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(210px,1fr));
-  gap:15px;
+.success {
+  display: block;
+  background: #e6f7e9;
+  color: #176b2c;
 }
 
-.product,.panel{
-  background:#fff;
-  border-radius:12px;
-  padding:16px;
-  box-shadow:0 4px 12px #00000018;
-  margin-bottom:12px;
-  border:1px solid #f0e4d6;
+.error {
+  display: block;
+  background: #fde8e8;
+  color: #a40000;
 }
 
-.product h3{margin:0 0 8px}
-
-.price,.total{
-  color:#b5121b;
-  font-weight:bold;
-  font-size:20px;
+.info {
+  display: block;
+  background: #e8f2ff;
+  color: #174c8c;
 }
 
-.out{color:#b5121b;font-weight:bold}
-
-/* HALAMAN CART BERASINGAN */
-.cart{
-  background:#ffffffed;
-  padding:22px;
-  margin-top:15px;
-  border-radius:14px;
-  box-shadow:0 4px 15px #0002;
-  border-top:5px solid #b5121b;
+.user-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  flex-wrap: wrap;
 }
 
-.cart h2{
-  color:#b5121b;
-  margin-top:0;
+.user-bar button {
+  width: auto;
+  min-width: 100px;
 }
 
-.cart-empty{
-  text-align:center;
-  padding:35px 15px;
-  color:#777;
-  font-size:17px;
+.toolbar {
+  display: grid;
+  grid-template-columns: 2fr 1fr auto;
+  gap: 10px;
+  align-items: center;
 }
 
-.cart-empty .empty-icon{
-  font-size:48px;
-  margin-bottom:12px;
+.toolbar button {
+  width: auto;
+  min-width: 120px;
 }
 
-.cart-item{
-  display:grid;
-  grid-template-columns:1fr auto;
-  gap:15px;
-  align-items:center;
-  padding:15px 0;
-  border-bottom:1px solid #eee;
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 15px;
 }
 
-.cart-item-name{
-  font-weight:bold;
-  margin-bottom:6px;
+.product-card {
+  border: 1px solid #e5e5e5;
+  border-radius: 12px;
+  overflow: hidden;
+  background: white;
+  padding: 12px;
 }
 
-.cart-item-price{
-  color:#b5121b;
-  font-weight:bold;
+.product-card img {
+  width: 100%;
+  height: 170px;
+  object-fit: contain;
+  background: #fafafa;
+  border-radius: 8px;
 }
 
-.cart-quantity{
-  display:flex;
-  align-items:center;
-  gap:8px;
+.product-card h3 {
+  font-size: 16px;
+  margin: 10px 0;
 }
 
-.cart-quantity input{
-  width:75px;
-  text-align:center;
+.product-price {
+  color: #b5121b;
+  font-size: 18px;
+  font-weight: bold;
 }
 
-.cart-remove{
-  background:#777;
-  padding:8px 10px;
+.product-stock {
+  font-size: 13px;
+  color: #555;
+  margin: 7px 0;
 }
 
-.cart-summary{
-  background:#fff5f5;
-  border:1px solid #f2d1d1;
-  border-radius:10px;
-  padding:18px;
-  margin-top:20px;
+.product-card button {
+  margin-top: 8px;
 }
 
-.cart-summary .total{
-  display:flex;
-  justify-content:space-between;
-  font-size:23px;
+.cart-row {
+  display: grid;
+  grid-template-columns: 1fr 110px 100px 90px;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid #eee;
 }
 
-.checkout-fields{
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:10px;
-  margin:12px 0;
+.cart-row input {
+  margin: 0;
+  text-align: center;
 }
 
-.checkout-fields input{width:100%}
-
-.notice{padding:10px 0}
-
-footer{
-  text-align:center;
-  background:#b5121b;
-  color:#fff;
-  padding:16px;
-  margin-top:35px;
-  font-size:13px;
-  border-top:4px solid #f5c542;
+.cart-row button {
+  margin: 0;
 }
 
-@media(max-width:600px){
-  .container{padding:12px}
-  .checkout-fields{grid-template-columns:1fr}
-  header{padding:15px 10px}
-  .header-content{gap:12px}
-  .header-logo{width:65px;height:65px}
-  .header-text h1{font-size:22px}
-  .header-text p{font-size:12px}
+.cart-total {
+  font-size: 23px;
+  font-weight: bold;
+  color: #b5121b;
+  text-align: right;
+  margin: 20px 0;
+}
 
-  .cart{padding:15px}
+.cart-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 
-  .cart-item{
-    grid-template-columns:1fr;
-    gap:10px;
+.cart-actions button {
+  flex: 1;
+  min-width: 150px;
+}
+
+.notice {
+  padding: 12px;
+  background: #fff5e6;
+  color: #8a4b00;
+  border-radius: 8px;
+  margin-bottom: 15px;
+}
+
+#cartPage {
+  display: none;
+}
+
+@media (max-width: 650px) {
+  .toolbar {
+    grid-template-columns: 1fr;
   }
 
-  .cart-quantity{
-    flex-wrap:wrap;
+  .toolbar button {
+    width: 100%;
+  }
+
+  .cart-row {
+    grid-template-columns: 1fr 80px;
+  }
+
+  .cart-row button {
+    width: 100%;
+  }
+
+  .cart-total {
+    text-align: left;
   }
 }
 </style>
@@ -325,129 +290,283 @@ footer{
 <body>
 
 <header>
-  <div class="header-content">
-    <img src="Adabi_logo.png" alt="Logo ADABI" class="header-logo">
-    <div class="header-text">
-      <h1>KP STORE ASMSB</h1>
-      <p>Kedai Online Produk ADABI Untuk Staff</p>
-    </div>
-  </div>
+  <img src="Adabi_logo.png" alt="Logo ADABI"
+       onerror="this.style.display='none'">
+
+  <h1>KP STORE ASMSB</h1>
+  <p>Online Purchase System - Staff</p>
 </header>
 
-<main class="container">
+<div class="container">
 
-<!-- LOGIN / DAFTAR -->
-<section id="authSection" class="auth-card">
+  <!-- AUTH SECTION -->
+  <section id="authSection">
 
-  <div id="loginForm">
-    <h2>LOGIN STAFF</h2>
+    <!-- LOGIN -->
+    <div class="card auth-card" id="loginForm">
 
-    <input id="loginEmail" type="email" placeholder="Email Staff" autocomplete="email">
-    <input id="loginPassword" type="password" placeholder="Kata Laluan" autocomplete="current-password">
+      <h2>Staff Login</h2>
+      <p>Sila log masuk untuk membeli produk.</p>
 
-    <button id="loginBtn">LOGIN</button>
+      <input
+        type="email"
+        id="loginEmail"
+        placeholder="Email"
+        autocomplete="email"
+      >
 
-    <div class="auth-switch">
-      Belum mempunyai akaun?
-      <button type="button" id="showRegister">DAFTAR AKAUN</button>
-    </div>
+      <input
+        type="password"
+        id="loginPassword"
+        placeholder="Kata Laluan"
+        autocomplete="current-password"
+      >
 
-    <div id="loginMessage" class="auth-message"></div>
-  </div>
+      <button id="loginBtn">LOG MASUK</button>
 
-  <div id="registerForm" class="hidden">
-    <h2>DAFTAR AKAUN STAFF</h2>
-
-    <input id="registerName" type="text" placeholder="Nama Penuh Staff" autocomplete="name">
-    <input id="registerEmail" type="email" placeholder="Email Staff" autocomplete="email">
-    <input id="registerPhone" type="tel" placeholder="No. Telefon" autocomplete="tel">
-    <input id="registerPassword" type="password" placeholder="Kata Laluan (minimum 6 aksara)" autocomplete="new-password">
-    <input id="registerConfirmPassword" type="password" placeholder="Sahkan Kata Laluan" autocomplete="new-password">
-
-    <button id="registerBtn">DAFTAR & LOGIN</button>
-
-    <div class="auth-switch">
-      Sudah mempunyai akaun?
-      <button type="button" id="showLogin">LOGIN STAFF</button>
-    </div>
-
-    <div id="registerMessage" class="auth-message"></div>
-  </div>
-
-</section>
-
-<!-- STORE STAFF -->
-<section id="storeSection" class="hidden">
-
-  <div class="user-bar">
-    <div>
-      <strong>Selamat datang, <span id="staffName"></span></strong>
-      <div id="staffEmail" style="font-size:12px;color:#666;margin-top:4px"></div>
-    </div>
-    <button id="logoutBtn" class="secondary">LOGOUT</button>
-  </div>
-
-  <!-- HALAMAN PRODUK -->
-  <div id="storePage">
-
-    <div class="toolbar">
-      <input id="search" placeholder="Cari nama produk..." style="flex:1;min-width:170px">
-
-      <select id="category">
-        <option value="">Semua kategori</option>
-      </select>
-
-      <button id="cartBtn">🛒 CART (<span id="count">0</span>)</button>
-    </div>
-
-    <div id="notice" class="notice"></div>
-
-    <div id="products" class="products">Memuatkan produk...</div>
-
-  </div>
-
-  <!-- HALAMAN CART BERASINGAN -->
-  <section id="cartPage" class="cart hidden">
-
-    <button id="close" class="secondary">← KEMBALI KE STORE</button>
-
-    <h2 style="margin-top:20px">🛒 SHOPPING CART</h2>
-
-    <p style="color:#666">Semak produk dan kuantiti sebelum menghantar pesanan.</p>
-
-    <div id="items"></div>
-
-    <div class="cart-summary">
-
-      <div class="total">
-        <span>JUMLAH PESANAN</span>
-        <span>RM <span id="total">0.00</span></span>
-      </div>
-
-      <h3>Maklumat Pembeli</h3>
-
-      <div class="checkout-fields">
-        <input id="name" placeholder="Nama Staff">
-        <input id="phone" type="tel" placeholder="No. Telefon">
-      </div>
-
-      <button id="submit" style="width:100%;padding:14px">
-        HANTAR PESANAN
+      <button
+        type="button"
+        class="link-btn"
+        id="forgotPasswordBtn"
+      >
+        Lupa Kata Laluan?
       </button>
+
+      <button
+        type="button"
+        class="secondary-btn"
+        id="showRegister"
+      >
+        DAFTAR AKAUN STAFF
+      </button>
+
+      <div id="loginMessage" class="message"></div>
+    </div>
+
+    <!-- REGISTER -->
+    <div class="card auth-card" id="registerForm"
+         style="display:none">
+
+      <h2>Daftar Akaun Staff</h2>
+
+      <input
+        type="text"
+        id="registerName"
+        placeholder="Nama Staff"
+        autocomplete="name"
+      >
+
+      <input
+        type="email"
+        id="registerEmail"
+        placeholder="Email"
+        autocomplete="email"
+      >
+
+      <input
+        type="tel"
+        id="registerPhone"
+        placeholder="No. Telefon"
+        autocomplete="tel"
+      >
+
+      <input
+        type="password"
+        id="registerPassword"
+        placeholder="Kata Laluan"
+        autocomplete="new-password"
+      >
+
+      <input
+        type="password"
+        id="registerConfirmPassword"
+        placeholder="Sahkan Kata Laluan"
+        autocomplete="new-password"
+      >
+
+      <button id="registerBtn">DAFTAR</button>
+
+      <button
+        type="button"
+        class="secondary-btn"
+        id="showLogin"
+      >
+        KEMBALI KE LOGIN
+      </button>
+
+      <div id="registerMessage" class="message"></div>
+    </div>
+
+    <!-- FORGOT PASSWORD -->
+    <div class="card auth-card" id="forgotForm"
+         style="display:none">
+
+      <h2>Lupa Kata Laluan?</h2>
+
+      <p>
+        Masukkan email akaun staff anda.
+        Kami akan menghantar pautan untuk menetapkan kata laluan baharu.
+      </p>
+
+      <input
+        type="email"
+        id="forgotEmail"
+        placeholder="Email akaun staff"
+        autocomplete="email"
+      >
+
+      <button id="sendResetEmailBtn">
+        HANTAR PAUTAN RESET
+      </button>
+
+      <button
+        type="button"
+        class="secondary-btn"
+        id="backToLoginFromForgot"
+      >
+        KEMBALI KE LOGIN
+      </button>
+
+      <div id="forgotMessage" class="message"></div>
+    </div>
+
+    <!-- RESET PASSWORD -->
+    <div class="card auth-card" id="resetPasswordForm"
+         style="display:none">
+
+      <h2>Tetapkan Kata Laluan Baharu</h2>
+
+      <p>
+        Masukkan kata laluan baharu untuk akaun anda.
+      </p>
+
+      <input
+        type="password"
+        id="newPassword"
+        placeholder="Kata Laluan Baharu"
+        autocomplete="new-password"
+      >
+
+      <input
+        type="password"
+        id="confirmNewPassword"
+        placeholder="Sahkan Kata Laluan Baharu"
+        autocomplete="new-password"
+      >
+
+      <button id="saveNewPasswordBtn">
+        SIMPAN KATA LALUAN
+      </button>
+
+      <div id="resetMessage" class="message"></div>
+    </div>
+
+  </section>
+
+  <!-- STORE SECTION -->
+  <section id="storeSection" style="display:none">
+
+    <div class="card user-bar">
+      <div>
+        <h3 id="staffName">Staff</h3>
+        <div id="staffEmail"></div>
+      </div>
+
+      <button id="logoutBtn">LOG KELUAR</button>
+    </div>
+
+    <!-- STORE PAGE -->
+    <div id="storePage">
+
+      <div class="card">
+
+        <div class="toolbar">
+
+          <input
+            type="text"
+            id="searchProduct"
+            placeholder="Cari nama produk..."
+          >
+
+          <select id="categoryFilter">
+            <option value="">Semua Kategori</option>
+          </select>
+
+          <button id="cartBtn">
+            CART (<span id="cartCount">0</span>)
+          </button>
+
+        </div>
+
+      </div>
+
+      <div class="notice">
+        Sila semak harga dan stok sebelum membuat pesanan.
+      </div>
+
+      <div id="products" class="product-grid"></div>
+
+      <div id="storeMessage" class="message"></div>
+
+    </div>
+
+    <!-- CART PAGE -->
+    <div id="cartPage">
+
+      <div class="card">
+
+        <h2>Shopping Cart</h2>
+
+        <button
+          type="button"
+          class="secondary-btn"
+          id="closeCartBtn"
+        >
+          KEMBALI KE STORE
+        </button>
+
+        <div id="cartItems"></div>
+
+        <div class="cart-total">
+          Jumlah: RM <span id="cartTotal">0.00</span>
+        </div>
+
+      </div>
+
+      <div class="card">
+
+        <h2>Checkout</h2>
+
+        <input
+          type="text"
+          id="checkoutName"
+          placeholder="Nama Staff"
+        >
+
+        <input
+          type="tel"
+          id="checkoutPhone"
+          placeholder="No. Telefon"
+        >
+
+        <button id="checkoutBtn">
+          HANTAR PESANAN
+        </button>
+
+        <div id="checkoutMessage" class="message"></div>
+
+      </div>
 
     </div>
 
   </section>
 
-</section>
+</div>
 
-</main>
-
-<footer>
-KP STORE ASMSB | Sistem Pesanan Produk ADABI
-</footer>
-
+<!-- SUPABASE -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<!-- APP JS -->
 <script src="app.js"></script>
 
 </body>
