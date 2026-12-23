@@ -1,516 +1,1027 @@
+// ==========================================
+// KP STORE ASMSB - STAFF APP
+// LOGIN, REGISTER, STORE, CART, CHECKOUT
+// WHATSAPP & FORGOT PASSWORD
+// ==========================================
 
 const SB_URL = 'https://njwiojbvkpoufgckpdgm.supabase.co';
 const SB_KEY = 'sb_publishable_YFOZVuOkWdGFepW-fe09zA_HhzVXshn';
 const WA = '60133729443';
 
-const db = supabase.createClient(SB_URL, SB_KEY);
+const db = window.supabase.createClient(SB_URL, SB_KEY);
 
 let products = [];
 let cart = {};
 let currentUser = null;
+let recoveryMode = false;
+let resetCompletedMessage = '';
 
 const $ = id => document.getElementById(id);
 
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;'
-}[c]));
+// ==========================================
+// HELPER
+// ==========================================
 
-const rm = n => Number(n || 0).toFixed(2);
-
-// PAPAR HALAMAN STORE
-function showStorePage() {
-  $('storePage').classList.remove('hidden');
-  $('cartPage').classList.add('hidden');
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#039;'
+  }[char]));
 }
 
-// PAPAR HALAMAN CART
-function showCartPage() {
-  $('storePage').classList.add('hidden');
-  $('cartPage').classList.remove('hidden');
-
-  refresh();
+function money(value) {
+  return Number(value || 0).toFixed(2);
 }
 
-// TUKAR PAPARAN LOGIN / DAFTAR
+function showMessage(id, message, type = 'info') {
+  const el = $(id);
+  if (!el) return;
+
+  el.textContent = message;
+  el.className = 'message ' + type;
+}
+
+function clearMessage(id) {
+  const el = $(id);
+  if (!el) return;
+
+  el.textContent = '';
+  el.className = 'message';
+}
+
+function setButtonLoading(id, loading, text) {
+  const btn = $(id);
+  if (!btn) return;
+
+  if (loading) {
+    btn.dataset.originalText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = text || 'Sila tunggu...';
+  } else {
+    btn.disabled = false;
+    btn.textContent = btn.dataset.originalText || text || 'Hantar';
+  }
+}
+
+// ==========================================
+// PAPARAN AUTH
+// ==========================================
+
 function showLoginForm() {
-  $('loginForm').classList.remove('hidden');
-  $('registerForm').classList.add('hidden');
-  $('loginMessage').textContent = '';
-  $('registerMessage').textContent = '';
+  $('loginForm').style.display = 'block';
+  $('registerForm').style.display = 'none';
+  $('forgotForm').style.display = 'none';
+  $('resetPasswordForm').style.display = 'none';
+
+  clearMessage('loginMessage');
+  clearMessage('registerMessage');
+  clearMessage('forgotMessage');
+  clearMessage('resetMessage');
 }
 
 function showRegisterForm() {
-  $('loginForm').classList.add('hidden');
-  $('registerForm').classList.remove('hidden');
-  $('loginMessage').textContent = '';
-  $('registerMessage').textContent = '';
+  $('loginForm').style.display = 'none';
+  $('registerForm').style.display = 'block';
+  $('forgotForm').style.display = 'none';
+  $('resetPasswordForm').style.display = 'none';
+
+  clearMessage('registerMessage');
 }
 
-// PAPAR STORE SELEPAS LOGIN
+function showForgotForm() {
+  $('loginForm').style.display = 'none';
+  $('registerForm').style.display = 'none';
+  $('forgotForm').style.display = 'block';
+  $('resetPasswordForm').style.display = 'none';
+
+  const email = $('loginEmail').value.trim();
+
+  if (email) {
+    $('forgotEmail').value = email;
+  }
+
+  clearMessage('forgotMessage');
+}
+
+function showResetForm() {
+  recoveryMode = true;
+
+  $('authSection').style.display = 'block';
+  $('storeSection').style.display = 'none';
+
+  $('loginForm').style.display = 'none';
+  $('registerForm').style.display = 'none';
+  $('forgotForm').style.display = 'none';
+  $('resetPasswordForm').style.display = 'block';
+
+  clearMessage('resetMessage');
+}
+
+function showAuth() {
+  currentUser = null;
+  cart = {};
+
+  $('authSection').style.display = 'block';
+  $('storeSection').style.display = 'none';
+
+  showLoginForm();
+
+  if (resetCompletedMessage) {
+    showMessage(
+      'loginMessage',
+      resetCompletedMessage,
+      'success'
+    );
+
+    resetCompletedMessage = '';
+  }
+}
+
+// ==========================================
+// PAPARAN STORE
+// ==========================================
+
 function showStore(user) {
   currentUser = user;
 
+  recoveryMode = false;
+
+  $('authSection').style.display = 'none';
+  $('storeSection').style.display = 'block';
+
   const metadata = user.user_metadata || {};
-  const staffName = metadata.full_name || metadata.name || user.email || 'Staff';
-  const staffPhone = metadata.phone || '';
 
-  $('authSection').classList.add('hidden');
-  $('storeSection').classList.remove('hidden');
+  $('staffName').textContent =
+    metadata.full_name ||
+    metadata.name ||
+    user.email ||
+    'Staff';
 
-  $('staffName').textContent = staffName;
   $('staffEmail').textContent = user.email || '';
 
-  $('name').value = staffName;
-  $('phone').value = staffPhone;
+  $('checkoutName').value =
+    metadata.full_name ||
+    metadata.name ||
+    '';
+
+  $('checkoutPhone').value =
+    metadata.phone ||
+    '';
 
   showStorePage();
 
   load();
 }
 
-// PAPAR LOGIN JIKA TIADA SESSION
-function showAuth() {
-  currentUser = null;
-
-  $('authSection').classList.remove('hidden');
-  $('storeSection').classList.add('hidden');
-
-  cart = {};
-  products = [];
-
-  $('count').textContent = '0';
-  $('items').innerHTML = '';
-  $('total').textContent = '0.00';
-
-  showLoginForm();
+function showStorePage() {
+  $('storePage').style.display = 'block';
+  $('cartPage').style.display = 'none';
 }
 
-// DAFTAR AKAUN STAFF
-$('showRegister').onclick = showRegisterForm;
-$('showLogin').onclick = showLoginForm;
+function showCartPage() {
+  $('storePage').style.display = 'none';
+  $('cartPage').style.display = 'block';
 
-$('registerBtn').onclick = async () => {
+  refresh();
+}
+
+// ==========================================
+// LOGIN
+// ==========================================
+
+$('loginBtn').addEventListener('click', async () => {
+  const email = $('loginEmail').value.trim();
+  const password = $('loginPassword').value;
+
+  if (!email || !password) {
+    showMessage(
+      'loginMessage',
+      'Sila masukkan email dan kata laluan.',
+      'error'
+    );
+    return;
+  }
+
+  setButtonLoading('loginBtn', true, 'Sedang log masuk...');
+
+  try {
+    const { data, error } = await db.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+    if (data.user) {
+      showStore(data.user);
+    }
+
+  } catch (error) {
+    showMessage(
+      'loginMessage',
+      error.message,
+      'error'
+    );
+  } finally {
+    setButtonLoading('loginBtn', false);
+  }
+});
+
+// ==========================================
+// REGISTER
+// ==========================================
+
+$('registerBtn').addEventListener('click', async () => {
   const name = $('registerName').value.trim();
-  const email = $('registerEmail').value.trim().toLowerCase();
+  const email = $('registerEmail').value.trim();
   const phone = $('registerPhone').value.trim();
   const password = $('registerPassword').value;
   const confirmPassword = $('registerConfirmPassword').value;
 
-  const message = $('registerMessage');
-  const button = $('registerBtn');
-
   if (!name || !email || !phone || !password || !confirmPassword) {
-    message.textContent = 'Sila lengkapkan semua maklumat.';
-    message.style.color = '#b5121b';
+    showMessage(
+      'registerMessage',
+      'Sila lengkapkan semua maklumat.',
+      'error'
+    );
     return;
   }
 
   if (password.length < 6) {
-    message.textContent = 'Kata laluan mesti sekurang-kurangnya 6 aksara.';
-    message.style.color = '#b5121b';
+    showMessage(
+      'registerMessage',
+      'Kata laluan mesti sekurang-kurangnya 6 aksara.',
+      'error'
+    );
     return;
   }
 
   if (password !== confirmPassword) {
-    message.textContent = 'Kata laluan tidak sama.';
-    message.style.color = '#b5121b';
+    showMessage(
+      'registerMessage',
+      'Kata laluan tidak sepadan.',
+      'error'
+    );
     return;
   }
 
-  button.disabled = true;
-  button.textContent = 'Mendaftarkan akaun...';
-  message.textContent = '';
+  setButtonLoading('registerBtn', true, 'Sedang mendaftar...');
 
   try {
-    const r = await db.auth.signUp({
+    const { data, error } = await db.auth.signUp({
       email,
       password,
       options: {
         data: {
           full_name: name,
-          phone: phone,
-          role: 'staff'
+          phone: phone
         }
       }
     });
 
-    if (r.error) {
-      message.textContent = 'Pendaftaran gagal: ' + r.error.message;
-      message.style.color = '#b5121b';
-      return;
-    }
+    if (error) throw error;
 
-    if (r.data.session && r.data.user) {
-      message.textContent = 'Akaun berjaya didaftarkan. Membuka store...';
-      message.style.color = 'green';
-
-      showStore(r.data.user);
+    if (data.session && data.user) {
+      showStore(data.user);
     } else {
-      message.textContent =
-        'Akaun berjaya didaftarkan. Sila semak email untuk pengesahan sebelum login. ' +
-        'Untuk login automatik selepas daftar, matikan Email Confirmation di Supabase.';
-      message.style.color = '#b5121b';
+      showMessage(
+        'registerMessage',
+        'Pendaftaran berjaya. Sila semak email untuk pengesahan akaun sebelum log masuk.',
+        'success'
+      );
     }
 
-  } catch (e) {
-    message.textContent = 'Ralat pendaftaran: ' + e.message;
-    message.style.color = '#b5121b';
+  } catch (error) {
+    showMessage(
+      'registerMessage',
+      error.message,
+      'error'
+    );
   } finally {
-    button.disabled = false;
-    button.textContent = 'DAFTAR & LOGIN';
-  }
-};
-
-// LOGIN STAFF
-$('loginBtn').onclick = async () => {
-  const email = $('loginEmail').value.trim().toLowerCase();
-  const password = $('loginPassword').value;
-
-  const message = $('loginMessage');
-  const button = $('loginBtn');
-
-  if (!email || !password) {
-    message.textContent = 'Sila masukkan email dan kata laluan.';
-    message.style.color = '#b5121b';
-    return;
-  }
-
-  button.disabled = true;
-  button.textContent = 'Sedang login...';
-  message.textContent = '';
-
-  try {
-    const r = await db.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if (r.error) {
-      message.textContent = 'Login gagal: ' + r.error.message;
-      message.style.color = '#b5121b';
-      return;
-    }
-
-    showStore(r.data.user);
-
-  } catch (e) {
-    message.textContent = 'Ralat login: ' + e.message;
-    message.style.color = '#b5121b';
-  } finally {
-    button.disabled = false;
-    button.textContent = 'LOGIN';
-  }
-};
-
-// LOGOUT
-$('logoutBtn').onclick = async () => {
-  const confirmed = confirm('Adakah anda pasti mahu logout?');
-  if (!confirmed) return;
-
-  const r = await db.auth.signOut();
-
-  if (r.error) {
-    alert('Logout gagal: ' + r.error.message);
-    return;
-  }
-
-  showAuth();
-};
-
-// PANTAU SESSION SUPABASE
-db.auth.onAuthStateChange((event, session) => {
-  if (session?.user) {
-    showStore(session.user);
-  } else {
-    showAuth();
+    setButtonLoading('registerBtn', false);
   }
 });
 
-// LOAD PRODUK
-async function load() {
-  if (!currentUser) return;
+// ==========================================
+// LUPA KATA LALUAN
+// ==========================================
 
-  const notice = $('notice');
+$('forgotPasswordBtn').addEventListener('click', () => {
+  showForgotForm();
+});
 
-  try {
-    const r = await db
-      .from('products')
-      .select('*')
-      .eq('is_active', true)
-      .order('name');
+$('backToLoginFromForgot').addEventListener('click', () => {
+  showLoginForm();
+});
 
-    if (r.error) {
-      notice.textContent = 'Ralat produk: ' + r.error.message;
-      return;
-    }
+$('sendResetEmailBtn').addEventListener('click', async () => {
+  const email = $('forgotEmail').value.trim();
 
-    products = r.data || [];
-
-    const category = $('category');
-
-    const cats = [
-      ...new Set(
-        products
-          .map(p => String(p.category || '').trim())
-          .filter(Boolean)
-      )
-    ].sort((a, b) => a.localeCompare(b, 'ms'));
-
-    const selected = category.value;
-
-    category.innerHTML =
-      '<option value="">Semua kategori</option>' +
-      cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-
-    if (cats.includes(selected)) {
-      category.value = selected;
-    }
-
-    render();
-    refresh();
-
-    notice.textContent = '';
-
-  } catch (e) {
-    notice.textContent = 'Ralat: ' + e.message;
-  }
-}
-
-// PAPAR PRODUK
-function render() {
-  const container = $('products');
-  const q = ($('search').value || '').toLowerCase();
-  const c = $('category').value || '';
-
-  const list = products.filter(p =>
-    String(p.name || '').toLowerCase().includes(q) &&
-    (!c || p.category === c)
-  );
-
-  container.innerHTML = list.map(p => `
-    <article class="product">
-      ${p.image_url
-        ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}"
-          loading="lazy"
-          style="width:100%;height:190px;object-fit:contain;background:#fff;border-radius:10px;margin-bottom:10px">`
-        : `<div style="width:100%;height:190px;display:flex;align-items:center;justify-content:center;background:#f1f1f1;border-radius:10px;margin-bottom:10px;color:#777;font-size:13px">Gambar belum tersedia</div>`}
-
-      <h3>${esc(p.name)}</h3>
-      <small>${esc(p.category || 'ADABI')}</small>
-
-      <div class="price">RM ${rm(p.price)}</div>
-
-      <div class="${p.stock <= 0 ? 'out' : ''}">
-        ${p.stock <= 0 ? 'OUT OF STOCK' : 'Stok: ' + p.stock}
-      </div>
-
-      ${p.stock > 0
-        ? `<button onclick="add('${p.id}')">Tambah ke Cart</button>`
-        : '<button disabled>OUT OF STOCK</button>'}
-    </article>
-  `).join('') || 'Produk belum ditambah.';
-}
-
-// TAMBAH PRODUK KE CART
-window.add = id => {
-  const p = products.find(x => x.id === id);
-
-  if (!p || p.stock <= 0) return;
-
-  cart[id] = Math.min((cart[id] || 0) + 1, p.stock);
-
-  refresh();
-
-  // Kekal di halaman produk selepas tambah ke cart
-};
-
-// UBAH KUANTITI
-window.qty = (id, n) => {
-  const p = products.find(x => x.id === id);
-
-  if (!p) return;
-
-  n = Math.max(0, Math.min(Number(n) || 0, p.stock));
-
-  if (n > 0) {
-    cart[id] = n;
-  } else {
-    delete cart[id];
-  }
-
-  refresh();
-};
-
-// BUANG PRODUK DARIPADA CART
-window.removeCartItem = id => {
-  delete cart[id];
-  refresh();
-};
-
-// REFRESH CART
-function refresh() {
-  const entries = Object.entries(cart);
-
-  const totalCount = entries.reduce((s, [, n]) => s + n, 0);
-
-  $('count').textContent = totalCount;
-
-  if (!entries.length) {
-    $('items').innerHTML = `
-      <div class="cart-empty">
-        <div class="empty-icon">🛒</div>
-        <div>Cart anda masih kosong.</div>
-        <p>Sila kembali ke Store dan pilih produk ADABI.</p>
-      </div>
-    `;
-
-    $('total').textContent = '0.00';
-    $('submit').disabled = true;
+  if (!email) {
+    showMessage(
+      'forgotMessage',
+      'Sila masukkan email akaun anda.',
+      'error'
+    );
     return;
   }
 
-  $('submit').disabled = false;
+  setButtonLoading(
+    'sendResetEmailBtn',
+    true,
+    'Sedang menghantar...'
+  );
 
-  $('items').innerHTML = entries.map(([id, n]) => {
-    const p = products.find(x => x.id === id);
+  try {
+    const redirectUrl =
+      window.location.origin + window.location.pathname;
 
-    if (!p) return '';
+    const { error } = await db.auth.resetPasswordForEmail(email, {
+      redirectTo: redirectUrl
+    });
+
+    if (error) throw error;
+
+    showMessage(
+      'forgotMessage',
+      'Pautan untuk menetapkan kata laluan baharu telah diminta. Sila semak inbox atau folder spam email anda.',
+      'success'
+    );
+
+  } catch (error) {
+    showMessage(
+      'forgotMessage',
+      error.message,
+      'error'
+    );
+  } finally {
+    setButtonLoading('sendResetEmailBtn', false);
+  }
+});
+
+// ==========================================
+// SIMPAN KATA LALUAN BAHARU
+// ==========================================
+
+$('saveNewPasswordBtn').addEventListener('click', async () => {
+  const password = $('newPassword').value;
+  const confirmPassword = $('confirmNewPassword').value;
+
+  if (!password || !confirmPassword) {
+    showMessage(
+      'resetMessage',
+      'Sila masukkan dan sahkan kata laluan baharu.',
+      'error'
+    );
+    return;
+  }
+
+  if (password.length < 6) {
+    showMessage(
+      'resetMessage',
+      'Kata laluan mesti sekurang-kurangnya 6 aksara.',
+      'error'
+    );
+    return;
+  }
+
+  if (password !== confirmPassword) {
+    showMessage(
+      'resetMessage',
+      'Kata laluan tidak sepadan.',
+      'error'
+    );
+    return;
+  }
+
+  setButtonLoading(
+    'saveNewPasswordBtn',
+    true,
+    'Sedang menyimpan...'
+  );
+
+  try {
+    const { error } = await db.auth.updateUser({
+      password: password
+    });
+
+    if (error) throw error;
+
+    $('newPassword').value = '';
+    $('confirmNewPassword').value = '';
+
+    resetCompletedMessage =
+      'Kata laluan berjaya ditukar. Sila log masuk menggunakan kata laluan baharu.';
+
+    recoveryMode = false;
+
+    await db.auth.signOut();
+
+    showAuth();
+
+  } catch (error) {
+    showMessage(
+      'resetMessage',
+      error.message,
+      'error'
+    );
+  } finally {
+    setButtonLoading('saveNewPasswordBtn', false);
+  }
+});
+
+// ==========================================
+// TUKAR PAPARAN LOGIN / REGISTER
+// ==========================================
+
+$('showRegister').addEventListener('click', showRegisterForm);
+$('showLogin').addEventListener('click', showLoginForm);
+
+// ==========================================
+// LOG KELUAR
+// ==========================================
+
+$('logoutBtn').addEventListener('click', async () => {
+  const { error } = await db.auth.signOut();
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  cart = {};
+  showAuth();
+});
+
+// ==========================================
+// AUTH STATE LISTENER
+// ==========================================
+
+db.auth.onAuthStateChange((event, session) => {
+  if (event === 'PASSWORD_RECOVERY') {
+    showResetForm();
+    return;
+  }
+
+  if (event === 'SIGNED_OUT') {
+    if (!recoveryMode) {
+      showAuth();
+    }
+    return;
+  }
+
+  if (event === 'SIGNED_IN' && session?.user) {
+    if (!recoveryMode) {
+      showStore(session.user);
+    }
+  }
+});
+
+// ==========================================
+// SEMAK SESSION SEMASA
+// ==========================================
+
+async function checkSession() {
+  const { data, error } = await db.auth.getSession();
+
+  if (error) {
+    showAuth();
+    return;
+  }
+
+  if (data.session?.user) {
+    if (!recoveryMode) {
+      showStore(data.session.user);
+    }
+  } else {
+    showAuth();
+  }
+}
+
+checkSession();
+
+// ==========================================
+// LOAD PRODUK
+// ==========================================
+
+async function load() {
+  $('products').innerHTML = '<p>Memuatkan produk...</p>';
+
+  try {
+    const { data, error } = await db
+      .from('products')
+      .select('*')
+      .order('name', { ascending: true });
+
+    if (error) throw error;
+
+    products = data || [];
+
+    render();
+    renderCategories();
+
+  } catch (error) {
+    $('products').innerHTML =
+      '<p>Gagal memuatkan produk: ' +
+      esc(error.message) +
+      '</p>';
+  }
+}
+
+// ==========================================
+// KATEGORI
+// ==========================================
+
+function renderCategories() {
+  const select = $('categoryFilter');
+  if (!select) return;
+
+  const selected = select.value;
+
+  const categories = [
+    ...new Set(
+      products
+        .map(p => p.category)
+        .filter(Boolean)
+    )
+  ].sort((a, b) => String(a).localeCompare(String(b)));
+
+  select.innerHTML =
+    '<option value="">Semua Kategori</option>' +
+    categories.map(category =>
+      `<option value="${esc(category)}">${esc(category)}</option>`
+    ).join('');
+
+  if (categories.includes(selected)) {
+    select.value = selected;
+  }
+}
+
+// ==========================================
+// PAPAR PRODUK
+// ==========================================
+
+function render() {
+  const keyword = $('searchProduct').value
+    .trim()
+    .toLowerCase();
+
+  const category = $('categoryFilter').value;
+
+  const filtered = products.filter(product => {
+    const name = String(
+      product.name || product.product_name || ''
+    ).toLowerCase();
+
+    const matchName = name.includes(keyword);
+
+    const matchCategory =
+      !category || product.category === category;
+
+    return matchName && matchCategory;
+  });
+
+  if (!filtered.length) {
+    $('products').innerHTML =
+      '<div class="card">Tiada produk dijumpai.</div>';
+    return;
+  }
+
+  $('products').innerHTML = filtered.map(product => {
+    const id = product.id;
+    const name = product.name || product.product_name || 'Produk';
+    const price = Number(product.price || 0);
+    const stock = Number(product.stock || 0);
+    const image =
+      product.image_url ||
+      product.image ||
+      '';
+
+    const outOfStock = stock <= 0;
 
     return `
-      <div class="cart-item">
+      <div class="product-card">
+
+        ${
+          image
+            ? `<img src="${esc(image)}"
+                    alt="${esc(name)}"
+                    onerror="this.style.display='none'">`
+            : `<div style="height:170px;background:#f5f5f5;
+                         display:flex;align-items:center;
+                         justify-content:center">
+                 Tiada gambar
+               </div>`
+        }
+
+        <h3>${esc(name)}</h3>
+
+        <div class="product-price">
+          RM ${money(price)}
+        </div>
+
+        <div class="product-stock">
+          ${
+            outOfStock
+              ? 'Out of Stock'
+              : 'Stok: ' + stock
+          }
+        </div>
+
+        <button
+          data-add="${esc(id)}"
+          ${outOfStock ? 'disabled' : ''}
+        >
+          ${
+            outOfStock
+              ? 'HABIS STOK'
+              : 'TAMBAH KE CART'
+          }
+        </button>
+
+      </div>
+    `;
+  }).join('');
+}
+
+// ==========================================
+// SEARCH & FILTER
+// ==========================================
+
+$('searchProduct').addEventListener('input', render);
+$('categoryFilter').addEventListener('change', render);
+
+// ==========================================
+// TAMBAH KE CART
+// ==========================================
+
+function add(id) {
+  const product = products.find(
+    p => String(p.id) === String(id)
+  );
+
+  if (!product) return;
+
+  const stock = Number(product.stock || 0);
+
+  if (stock <= 0) {
+    alert('Produk ini kehabisan stok.');
+    return;
+  }
+
+  if (!cart[id]) {
+    cart[id] = {
+      product: product,
+      quantity: 0
+    };
+  }
+
+  if (cart[id].quantity >= stock) {
+    alert('Kuantiti melebihi stok yang tersedia.');
+    return;
+  }
+
+  cart[id].quantity++;
+
+  refresh();
+
+  showMessage(
+    'storeMessage',
+    'Produk berjaya ditambah ke cart.',
+    'success'
+  );
+}
+
+// ==========================================
+// UBAH KUANTITI
+// ==========================================
+
+function qty(id, value) {
+  if (!cart[id]) return;
+
+  const product = cart[id].product;
+  const stock = Number(product.stock || 0);
+
+  let quantity = parseInt(value, 10);
+
+  if (!Number.isFinite(quantity) || quantity < 1) {
+    delete cart[id];
+    refresh();
+    return;
+  }
+
+  if (quantity > stock) {
+    quantity = stock;
+    alert('Kuantiti melebihi stok yang tersedia.');
+  }
+
+  if (quantity <= 0) {
+    delete cart[id];
+  } else {
+    cart[id].quantity = quantity;
+  }
+
+  refresh();
+}
+
+// ==========================================
+// BUANG PRODUK
+// ==========================================
+
+function removeItem(id) {
+  delete cart[id];
+  refresh();
+}
+
+// ==========================================
+// PAPAR CART
+// ==========================================
+
+function refresh() {
+  const entries = Object.entries(cart);
+
+  const count = entries.reduce(
+    (sum, [, item]) => sum + item.quantity,
+    0
+  );
+
+  $('cartCount').textContent = count;
+
+  if (!entries.length) {
+    $('cartItems').innerHTML =
+      '<p>Cart anda masih kosong.</p>';
+
+    $('cartTotal').textContent = '0.00';
+    $('checkoutBtn').disabled = true;
+    return;
+  }
+
+  $('checkoutBtn').disabled = false;
+
+  let total = 0;
+
+  $('cartItems').innerHTML = entries.map(([id, item]) => {
+    const product = item.product;
+    const name = product.name || product.product_name || 'Produk';
+    const price = Number(product.price || 0);
+    const subtotal = price * item.quantity;
+
+    total += subtotal;
+
+    return `
+      <div class="cart-row">
 
         <div>
-          <div class="cart-item-name">${esc(p.name)}</div>
-          <div class="cart-item-price">
-            RM ${rm(p.price)} × ${n}
-          </div>
-          <div style="margin-top:5px;font-weight:bold">
-            Subjumlah: RM ${rm(Number(p.price) * n)}
-          </div>
+          <strong>${esc(name)}</strong>
+          <br>
+          RM ${money(price)} seunit
+          <br>
+          <small>Subtotal: RM ${money(subtotal)}</small>
         </div>
 
-        <div class="cart-quantity">
-          <input
-            type="number"
-            min="0"
-            max="${p.stock}"
-            value="${n}"
-            onchange="qty('${id}',this.value)"
-          >
+        <input
+          type="number"
+          min="1"
+          max="${Number(product.stock || 0)}"
+          value="${item.quantity}"
+          data-qty="${esc(id)}"
+        >
 
-          <button
-            class="cart-remove"
-            onclick="removeCartItem('${id}')"
-          >
-            BUANG
-          </button>
+        <div>
+          RM ${money(subtotal)}
         </div>
+
+        <button
+          type="button"
+          class="secondary-btn"
+          data-remove="${esc(id)}"
+        >
+          BUANG
+        </button>
 
       </div>
     `;
   }).join('');
 
-  const total = entries.reduce((s, [id, n]) => {
-    const p = products.find(x => x.id === id);
-    return s + (p ? Number(p.price) * n : 0);
-  }, 0);
-
-  $('total').textContent = rm(total);
+  $('cartTotal').textContent = money(total);
 }
 
-// EVENT STORE
-$('search').oninput = render;
-$('category').onchange = render;
+// ==========================================
+// EVENT CART
+// ==========================================
 
-// BUKA HALAMAN CART BERASINGAN
-$('cartBtn').onclick = () => {
-  showCartPage();
-};
+$('products').addEventListener('click', event => {
+  const button = event.target.closest('[data-add]');
+  if (!button) return;
 
-// KEMBALI KE STORE
-$('close').onclick = () => {
-  showStorePage();
-};
+  add(button.dataset.add);
+});
 
-// CHECKOUT WHATSAPP
-$('submit').onclick = async () => {
+$('cartItems').addEventListener('change', event => {
+  const input = event.target.closest('[data-qty]');
+  if (!input) return;
+
+  qty(input.dataset.qty, input.value);
+});
+
+$('cartItems').addEventListener('click', event => {
+  const button = event.target.closest('[data-remove]');
+  if (!button) return;
+
+  removeItem(button.dataset.remove);
+});
+
+// ==========================================
+// BUKA CART / KEMBALI STORE
+// ==========================================
+
+$('cartBtn').addEventListener('click', showCartPage);
+$('closeCartBtn').addEventListener('click', showStorePage);
+
+// ==========================================
+// CHECKOUT
+// ==========================================
+
+$('checkoutBtn').addEventListener('click', async () => {
   if (!currentUser) {
-    alert('Sila login terlebih dahulu.');
+    alert('Sila log masuk semula.');
+    showAuth();
     return;
   }
 
-  const name = $('name').value.trim();
-  const phone = $('phone').value.trim();
+  const name = $('checkoutName').value.trim();
+  const phone = $('checkoutPhone').value.trim();
+
   const entries = Object.entries(cart);
 
-  if (!name || !phone || !entries.length) {
-    alert('Isi nama, telefon dan cart.');
+  if (!entries.length) {
+    showMessage(
+      'checkoutMessage',
+      'Cart anda masih kosong.',
+      'error'
+    );
     return;
   }
 
-  const button = $('submit');
+  if (!name || !phone) {
+    showMessage(
+      'checkoutMessage',
+      'Sila lengkapkan nama dan nombor telefon.',
+      'error'
+    );
+    return;
+  }
 
-  button.disabled = true;
-  button.textContent = 'Memproses pesanan...';
+  // Semak stok terkini sebelum checkout
+  setButtonLoading(
+    'checkoutBtn',
+    true,
+    'Menyemak stok...'
+  );
+
+  let waWindow = null;
 
   try {
-    const payload = {
-      customer_name: name,
-      phone,
-      items: entries.map(([product_id, quantity]) => ({
-        product_id,
-        quantity
-      }))
-    };
+    const { data: latestProducts, error: stockError } = await db
+      .from('products')
+      .select('*')
+      .in('id', entries.map(([id]) => id));
 
-    const r = await db.rpc('kp_checkout', { payload });
+    if (stockError) throw stockError;
 
-    if (r.error) {
-      alert('Pesanan tidak berjaya: ' + r.error.message);
-      return;
+    for (const [id, item] of entries) {
+      const latest = latestProducts.find(
+        p => String(p.id) === String(id)
+      );
+
+      if (!latest) {
+        throw new Error(
+          'Produk ' +
+          (item.product.name || item.product.product_name) +
+          ' tidak lagi tersedia.'
+        );
+      }
+
+      if (Number(latest.stock || 0) < item.quantity) {
+        throw new Error(
+          'Stok tidak mencukupi untuk produk: ' +
+          (latest.name || latest.product_name)
+        );
+      }
     }
 
-    const oid =
-      r.data?.order_number ||
-      r.data?.order_id ||
-      r.data?.id ||
-      '';
+    const orderItems = entries.map(([id, item]) => ({
+      product_id: id,
+      quantity: item.quantity
+    }));
 
-    const details = entries.map(([id, n]) => {
-      const p = products.find(x => x.id === id);
-      return `- ${p.name} x${n} RM ${rm(p.price * n)}`;
-    }).join('\n');
-
-    const text = `KP STORE ASMSB
-Order ${oid}
-Nama: ${name}
-Telefon: ${phone}
-${details}
-Jumlah RM ${$('total').textContent}
-Status Pending`;
-
-    window.open(
-      'https://wa.me/' + WA + '?text=' + encodeURIComponent(text),
-      '_blank'
+    const total = entries.reduce(
+      (sum, [, item]) =>
+        sum +
+        Number(item.product.price || 0) * item.quantity,
+      0
     );
+
+    // Buka tetingkap WhatsApp semasa klik untuk mengelakkan
+    // sekatan popup selepas proses checkout.
+    waWindow = window.open('about:blank', '_blank');
+
+    setButtonLoading(
+      'checkoutBtn',
+      true,
+      'Menghantar pesanan...'
+    );
+
+    const { data, error } = await db.rpc('kp_checkout', {
+      customer_name: name,
+      phone: phone,
+      items: orderItems
+    });
+
+    if (error) throw error;
+
+    let orderNumber = '';
+
+    if (Array.isArray(data) && data.length) {
+      orderNumber =
+        data[0].order_number ||
+        data[0].id ||
+        '';
+    } else if (data && typeof data === 'object') {
+      orderNumber =
+        data.order_number ||
+        data.id ||
+        '';
+    }
+
+    let message =
+      '*KP STORE ASMSB - PESANAN STAFF*\n\n' +
+      '*Nama:* ' + name + '\n' +
+      '*Telefon:* ' + phone + '\n';
+
+    if (orderNumber) {
+      message += '*No. Pesanan:* ' + orderNumber + '\n';
+    }
+
+    message += '\n*Senarai Produk:*\n';
+
+    entries.forEach(([, item], index) => {
+      const product = item.product;
+      const productName =
+        product.name || product.product_name || 'Produk';
+
+      const subtotal =
+        Number(product.price || 0) * item.quantity;
+
+      message +=
+        (index + 1) + '. ' + productName +
+        '\n   Kuantiti: ' + item.quantity +
+        '\n   Harga: RM ' + money(subtotal) +
+        '\n';
+    });
+
+    message +=
+      '\n*Jumlah Pesanan: RM ' + money(total) + '*\n\n' +
+      'Status: Pending';
+
+    const whatsappUrl =
+      'https://wa.me/' +
+      WA +
+      '?text=' +
+      encodeURIComponent(message);
+
+    if (waWindow) {
+      waWindow.location.href = whatsappUrl;
+    } else {
+      window.location.href = whatsappUrl;
+    }
 
     cart = {};
     refresh();
 
+    showMessage(
+      'checkoutMessage',
+      'Pesanan berjaya dihantar. Sila teruskan melalui WhatsApp.',
+      'success'
+    );
+
     await load();
 
-    showStorePage();
+  } catch (error) {
+    if (waWindow) {
+      waWindow.close();
+    }
 
-    alert('Pesanan direkodkan. Lengkapkan WhatsApp.');
+    showMessage(
+      'checkoutMessage',
+      'Pesanan tidak berjaya: ' + error.message,
+      'error'
+    );
 
-  } catch (e) {
-    alert('Ralat: ' + e.message);
   } finally {
-    button.disabled = false;
-    button.textContent = 'HANTAR PESANAN';
+    setButtonLoading('checkoutBtn', false);
   }
-};
+});
