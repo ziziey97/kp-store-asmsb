@@ -1,71 +1,39 @@
-
 <!doctype html>
 <html lang="ms">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KP STORE ASMSB - Admin</title>
-
 <style>
-*{box-sizing:border-box}
-body{margin:0;font:15px Arial,sans-serif;background:#f3f5f8;color:#20242a}
-header{background:#b5121b;color:#fff;padding:24px 16px;text-align:center}
-header h1{margin:0;font-size:28px}
-header p{margin:8px 0 0}
-.container{max-width:1200px;margin:auto;padding:20px}
-.panel,.product{background:#fff;border-radius:10px;padding:18px;box-shadow:0 2px 8px #0000000d;margin-bottom:15px}
-input,select,button{font:inherit;border-radius:7px;padding:10px 12px;border:1px solid #ccd1d8}
-input,select{background:#fff}
-button{background:#b5121b;color:#fff;border:0;font-weight:700;cursor:pointer}
-button:hover{background:#920e16}
-button:disabled{background:#999}
-.secondary{background:#555}
-.admin-login,.admin-tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
-.admin-login input{flex:1;min-width:170px}
+*{box-sizing:border-box}body{margin:0;font:15px Arial,sans-serif;background:#f3f5f8;color:#20242a}
+header{background:#b5121b;color:#fff;padding:24px 16px;text-align:center}header h1{margin:0;font-size:28px}header p{margin:8px 0 0}
+.container{max-width:1200px;margin:auto;padding:20px}.panel,.product{background:#fff;border-radius:10px;padding:18px;box-shadow:0 2px 8px #0000000d;margin-bottom:15px}
+input,select,button{font:inherit;border-radius:7px;padding:10px 12px;border:1px solid #ccd1d8}input,select{background:#fff}
+button{background:#b5121b;color:#fff;border:0;font-weight:700;cursor:pointer}button:hover{background:#920e16}button:disabled{background:#999}
+.secondary{background:#555}.admin-login,.admin-tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}.admin-login input{flex:1;min-width:170px}
 .report-section{border:1px solid #e0e2e5;border-radius:10px;padding:16px;margin:16px 0;background:#fafafa}
 .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
-.summary-card{background:#fff;border:1px solid #e2e2e2;border-radius:8px;padding:14px}
-.summary-card small{display:block;color:#666;margin-bottom:7px}
-.summary-card strong{font-size:20px;color:#b5121b}
-.table-wrap{overflow-x:auto;margin:12px 0}
-table{width:100%;border-collapse:collapse;min-width:650px;background:#fff}
-th,td{border:1px solid #ddd;padding:9px;text-align:left;font-size:13px}
-th{background:#b5121b;color:#fff}
-tr:nth-child(even){background:#fafafa}
+.summary-card{background:#fff;border:1px solid #e2e2e2;border-radius:8px;padding:14px}.summary-card small{display:block;color:#666;margin-bottom:7px}
+.summary-card strong{font-size:20px;color:#b5121b}.table-wrap{overflow-x:auto;margin:12px 0}
+table{width:100%;border-collapse:collapse;min-width:650px;background:#fff}th,td{border:1px solid #ddd;padding:9px;text-align:left;font-size:13px}
+th{background:#b5121b;color:#fff}tr:nth-child(even){background:#fafafa}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid #eee}
-.error{color:#b5121b;background:#fff0f0;padding:12px;border-radius:8px;white-space:pre-wrap}
+.error{color:#b5121b;background:#fff0f0;padding:12px;border-radius:8px;white-space:pre-wrap}.hidden{display:none!important}
 footer{text-align:center;background:#242424;color:#fff;padding:16px;margin-top:35px;font-size:13px}
 @media(max-width:600px){.container{padding:12px}header h1{font-size:23px}}
 </style>
 </head>
-
 <body>
-<header>
-<h1>KP STORE ASMSB</h1>
-<p>ADMIN DASHBOARD | Pengurusan Pesanan & Laporan</p>
-</header>
-
+<header><h1>KP STORE ASMSB</h1><p>ADMIN DASHBOARD | Pengurusan Pesanan, Kategori & Laporan</p></header>
 <main class="container">
-<section class="panel">
-<h2>🔐 Admin Login</h2>
-
-<div id="loginPanel" class="admin-login">
-<input id="email" type="email" placeholder="Email Admin">
-<input id="password" type="password" placeholder="Password Admin">
-<button id="login">Login Admin</button>
-</div>
-
-<div id="loginNotice"></div>
-</section>
-
+<section class="panel"><h2>🔐 Admin Login</h2>
+<div id="loginPanel" class="admin-login"><input id="email" type="email" placeholder="Email Admin"><input id="password" type="password" placeholder="Password Admin"><button id="login">Login Admin</button></div>
+<div id="loginNotice"></div></section>
 <div id="admin"></div>
 </main>
-
 <footer>KP STORE ASMSB | Admin Management</footer>
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="admin.js"></script>
-</body>
-</html>
+</body></html>
