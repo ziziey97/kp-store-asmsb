@@ -152,6 +152,16 @@ async function adminView() {
       <div id="stockList">Memuatkan stok...</div>
 
       <hr>
+      <h3>IMPORT PRODUK SECARA PUKAL (CSV / EXCEL)</h3>
+      <p>Gunakan fail CSV dengan lajur: <strong>name, category, price, stock</strong>. Untuk Excel, simpan dahulu sebagai CSV UTF-8.</p>
+      <div class="admin-tools">
+        <button class="secondary" onclick="window.downloadProductImportTemplate()">Download Template CSV</button>
+        <input type="file" id="productImportFile" accept=".csv,text/csv">
+        <button onclick="window.importProductsCSV()">Import Produk</button>
+      </div>
+      <div id="productImportNotice"></div>
+
+      <hr>
       <h3>URUS KATEGORI PRODUK</h3>
       <p>Tambah kategori, ubah nama kategori, padam kategori, dan tetapkan kategori untuk produk.</p>
       <div class="admin-tools">
@@ -811,4 +821,159 @@ window.assignProductCategory = async function(productId, categoryId) {
     return;
   }
   await window.setProductCategory(productId, cats.data.name);
+};
+
+// ======================================================
+// IMPORT PRODUK SECARA PUKAL DARI CSV
+// Format header: name, category, price, stock
+// Produk sedia ada dikemas kini berdasarkan nama; produk baharu ditambah.
+// ======================================================
+
+window.downloadProductImportTemplate = function() {
+  const csv = 'name,category,price,stock\n"Contoh Produk","Kategori Contoh",12.50,100\n';
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'KP_STORE_Template_Import_Produk.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+function parseProductCSV(text) {
+  const rows = [];
+  let row = [], field = '', quoted = false;
+  text = String(text || '').replace(/^\uFEFF/, '');
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i], next = text[i + 1];
+    if (ch === '"' && quoted && next === '"') {
+      field += '"'; i++;
+    } else if (ch === '"') {
+      quoted = !quoted;
+    } else if ((ch === ',' || ch === ';' || ch === '\t') && !quoted) {
+      row.push(field.trim()); field = '';
+    } else if ((ch === '\n' || ch === '\r') && !quoted) {
+      if (ch === '\r' && next === '\n') i++;
+      row.push(field.trim());
+      if (row.some(v => v !== '')) rows.push(row);
+      row = []; field = '';
+    } else {
+      field += ch;
+    }
+  }
+  row.push(field.trim());
+  if (row.some(v => v !== '')) rows.push(row);
+  if (quoted) throw new Error('Format CSV tidak sah: tanda petik tidak ditutup.');
+  return rows;
+}
+
+window.importProductsCSV = async function() {
+  const fileInput = $('productImportFile');
+  const notice = $('productImportNotice');
+  const file = fileInput?.files?.[0];
+  if (!file) {
+    alert('Sila pilih fail CSV untuk diimport.');
+    return;
+  }
+
+  const button = [...document.querySelectorAll('#admin button')]
+    .find(b => b.textContent.trim() === 'Import Produk');
+  if (button) { button.disabled = true; button.textContent = 'Sedang Import...'; }
+  if (notice) notice.textContent = 'Membaca fail dan menyemak produk...';
+
+  try {
+    const rows = parseProductCSV(await file.text());
+    if (rows.length < 2) throw new Error('Fail CSV kosong atau tiada baris produk.');
+
+    const headers = rows[0].map(h => h.toLowerCase().trim().replace(/\s+/g, '_'));
+    const findCol = (...names) => names.map(n => headers.indexOf(n)).find(i => i >= 0);
+    const nameIdx = findCol('name', 'nama', 'product_name', 'nama_produk');
+    const categoryIdx = findCol('category', 'kategori', 'product_category');
+    const priceIdx = findCol('price', 'harga');
+    const stockIdx = findCol('stock', 'stok', 'quantity', 'kuantiti');
+
+    if ([nameIdx, priceIdx, stockIdx].some(i => i === undefined)) {
+      throw new Error('Header wajib: name, price, stock. Category adalah pilihan.');
+    }
+
+    const parsed = rows.slice(1).map((r, index) => {
+      const name = String(r[nameIdx] || '').trim();
+      const category = categoryIdx === undefined ? '' : String(r[categoryIdx] || '').trim();
+      const priceRaw = String(r[priceIdx] || '').replace(/RM\s?/gi, '').replace(/,/g, '').trim();
+      const stockRaw = String(r[stockIdx] || '').replace(/,/g, '').trim();
+      const price = Number(priceRaw), stock = Number(stockRaw);
+      if (!name) throw new Error(`Baris ${index + 2}: Nama produk kosong.`);
+      if (!priceRaw || !Number.isFinite(price) || price < 0) {
+        throw new Error(`Baris ${index + 2}: Harga tidak sah.`);
+      }
+      if (!stockRaw || !Number.isInteger(stock) || stock < 0) {
+        throw new Error(`Baris ${index + 2}: Stok mesti nombor bulat >= 0.`);
+      }
+      return { name, category: category || null, price, stock };
+    });
+
+    // Prevent a duplicate product name in the CSV from creating duplicate records.
+    const csvNames = new Set();
+    for (const product of parsed) {
+      const key = product.name.toLocaleLowerCase();
+      if (csvNames.has(key)) throw new Error(`Nama produk berulang dalam CSV: ${product.name}`);
+      csvNames.add(key);
+    }
+
+    const existingResult = await db.from('products').select('id,name');
+    if (existingResult.error) {
+      throw new Error('Gagal menyemak produk sedia ada: ' + existingResult.error.message);
+    }
+
+    const existingByName = new Map((existingResult.data || []).map(p => [
+      String(p.name || '').trim().toLocaleLowerCase(), p
+    ]));
+    let added = 0, updated = 0;
+    const failed = [];
+
+    for (const product of parsed) {
+      const key = product.name.toLocaleLowerCase();
+      const old = existingByName.get(key);
+      let result;
+
+      if (old) {
+        // Do not modify is_active for existing products; retain their current active state.
+        result = await db.from('products').update({
+          category: product.category,
+          price: product.price,
+          stock: product.stock
+        }).eq('id', old.id);
+      } else {
+        result = await db.from('products').insert({
+          ...product,
+          is_active: true
+        }).select('id,name').single();
+      }
+
+      if (result.error) {
+        failed.push(`${product.name}: ${result.error.message}`);
+      } else if (old) {
+        updated++;
+      } else {
+        added++;
+        if (result.data?.id) existingByName.set(key, result.data);
+      }
+    }
+
+    const summary = `Import selesai. Produk baharu: ${added}. Produk dikemas kini: ${updated}. Gagal: ${failed.length}.`;
+    if (notice) {
+      notice.innerHTML = `<p><strong>${esc(summary)}</strong></p>` +
+        (failed.length ? `<details><summary>Senarai ralat</summary><ul>${failed.map(e => `<li>${esc(e)}</li>`).join('')}</ul></details>` : '');
+    }
+    alert(summary);
+    await adminView();
+  } catch (e) {
+    if (notice) notice.textContent = 'Import gagal: ' + e.message;
+    alert('Import gagal: ' + e.message);
+  } finally {
+    if (button) { button.disabled = false; button.textContent = 'Import Produk'; }
+  }
 };
