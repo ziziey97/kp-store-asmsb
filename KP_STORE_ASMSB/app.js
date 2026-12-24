@@ -2,8 +2,8 @@
 /* ==========================================
    KP STORE ASMSB - STAFF APP
    LOGIN, REGISTER, STORE, CART, CHECKOUT
-   WHATSAPP & FORGOT PASSWORD
-   RESET PASSWORD PAGE REDIRECT
+   WHATSAPP
+   PASSWORD RESET: ADMIN SAHAJA
    ========================================== */
 
 const SB_URL = 'https://njwiojbvkpoufgckpdgm.supabase.co';
@@ -15,37 +15,8 @@ const db = window.supabase.createClient(SB_URL, SB_KEY);
 let products = [];
 let cart = {};
 let currentUser = null;
-let recoveryMode = false;
-let resetCompletedMessage = '';
 
 const $ = id => document.getElementById(id);
-
-
-// ==========================================
-// DETECT PASSWORD RECOVERY URL
-// ==========================================
-
-function isRecoveryLink() {
-  const hash = window.location.hash || '';
-  const query = window.location.search || '';
-
-  const hashParams = new URLSearchParams(
-    hash.startsWith('#') ? hash.substring(1) : hash
-  );
-
-  const queryParams = new URLSearchParams(
-    query.startsWith('?') ? query.substring(1) : query
-  );
-
-  return (
-    hashParams.get('type') === 'recovery' ||
-    queryParams.get('type') === 'recovery' ||
-    hashParams.has('access_token') ||
-    queryParams.has('code')
-  );
-}
-
-recoveryMode = isRecoveryLink();
 
 
 // ==========================================
@@ -108,8 +79,15 @@ function setButtonLoading(id, loading, text) {
 function showLoginForm() {
   $('loginForm').style.display = 'block';
   $('registerForm').style.display = 'none';
-  $('forgotForm').style.display = 'none';
-  $('resetPasswordForm').style.display = 'none';
+
+  // Paparan self-service password reset dinyahaktifkan.
+  if ($('forgotForm')) {
+    $('forgotForm').style.display = 'none';
+  }
+
+  if ($('resetPasswordForm')) {
+    $('resetPasswordForm').style.display = 'none';
+  }
 
   clearMessage('loginMessage');
   clearMessage('registerMessage');
@@ -120,39 +98,16 @@ function showLoginForm() {
 function showRegisterForm() {
   $('loginForm').style.display = 'none';
   $('registerForm').style.display = 'block';
-  $('forgotForm').style.display = 'none';
-  $('resetPasswordForm').style.display = 'none';
 
-  clearMessage('registerMessage');
-}
-
-function showForgotForm() {
-  $('loginForm').style.display = 'none';
-  $('registerForm').style.display = 'none';
-  $('forgotForm').style.display = 'block';
-  $('resetPasswordForm').style.display = 'none';
-
-  const email = $('loginEmail').value.trim();
-
-  if (email) {
-    $('forgotEmail').value = email;
+  if ($('forgotForm')) {
+    $('forgotForm').style.display = 'none';
   }
 
-  clearMessage('forgotMessage');
-}
+  if ($('resetPasswordForm')) {
+    $('resetPasswordForm').style.display = 'none';
+  }
 
-function showResetForm() {
-  recoveryMode = true;
-
-  $('authSection').style.display = 'block';
-  $('storeSection').style.display = 'none';
-
-  $('loginForm').style.display = 'none';
-  $('registerForm').style.display = 'none';
-  $('forgotForm').style.display = 'none';
-  $('resetPasswordForm').style.display = 'block';
-
-  clearMessage('resetMessage');
+  clearMessage('registerMessage');
 }
 
 function showAuth() {
@@ -163,16 +118,6 @@ function showAuth() {
   $('storeSection').style.display = 'none';
 
   showLoginForm();
-
-  if (resetCompletedMessage) {
-    showMessage(
-      'loginMessage',
-      resetCompletedMessage,
-      'success'
-    );
-
-    resetCompletedMessage = '';
-  }
 }
 
 
@@ -181,11 +126,6 @@ function showAuth() {
 // ==========================================
 
 function showStore(user) {
-  if (recoveryMode || isRecoveryLink()) {
-    showResetForm();
-    return;
-  }
-
   currentUser = user;
 
   $('authSection').style.display = 'none';
@@ -336,131 +276,16 @@ $('registerBtn').addEventListener('click', async () => {
 
 
 // ==========================================
-// LUPA KATA LALUAN
-// REDIRECT KE reset-password.html
+// PASSWORD RESET STAFF DINYAHAKTIFKAN
+// STAFF PERLU HUBUNGI ADMIN
 // ==========================================
 
-$('forgotPasswordBtn').addEventListener('click', () => {
-  showForgotForm();
-});
+// Jangan letakkan event click pada forgotPasswordBtn.
+// Elemen tersebut kini hanya memaparkan mesej statik:
+// "Terlupa kata laluan? Hubungi Admin untuk reset.."
 
-$('backToLoginFromForgot').addEventListener('click', () => {
-  showLoginForm();
-});
-
-$('sendResetEmailBtn').addEventListener('click', async () => {
-  const email = $('forgotEmail').value.trim();
-
-  if (!email) {
-    showMessage(
-      'forgotMessage',
-      'Sila masukkan email akaun anda.',
-      'error'
-    );
-    return;
-  }
-
-  setButtonLoading(
-    'sendResetEmailBtn',
-    true,
-    'Sedang menghantar...'
-  );
-
-  try {
-    const redirectUrl =
-      window.location.origin + '/reset-password.html';
-
-    const { error } = await db.auth.resetPasswordForEmail(email, {
-      redirectTo: redirectUrl
-    });
-
-    if (error) throw error;
-
-    showMessage(
-      'forgotMessage',
-      'Pautan reset password telah dihantar jika email tersebut berdaftar. Sila semak inbox atau folder spam.',
-      'success'
-    );
-
-  } catch (error) {
-    showMessage(
-      'forgotMessage',
-      error.message,
-      'error'
-    );
-  } finally {
-    setButtonLoading('sendResetEmailBtn', false);
-  }
-});
-
-
-// ==========================================
-// SIMPAN PASSWORD
-// (Fungsi asal jika reset form masih digunakan)
-// ==========================================
-
-$('saveNewPasswordBtn').addEventListener('click', async () => {
-  const password = $('newPassword').value;
-  const confirmPassword = $('confirmNewPassword').value;
-
-  if (!password || !confirmPassword) {
-    showMessage(
-      'resetMessage',
-      'Sila masukkan dan sahkan kata laluan baharu.',
-      'error'
-    );
-    return;
-  }
-
-  if (password.length < 6) {
-    showMessage(
-      'resetMessage',
-      'Kata laluan mesti sekurang-kurangnya 6 aksara.',
-      'error'
-    );
-    return;
-  }
-
-  if (password !== confirmPassword) {
-    showMessage(
-      'resetMessage',
-      'Kata laluan tidak sepadan.',
-      'error'
-    );
-    return;
-  }
-
-  setButtonLoading(
-    'saveNewPasswordBtn',
-    true,
-    'Sedang menyimpan...'
-  );
-
-  try {
-    const { error } = await db.auth.updateUser({
-      password: password
-    });
-
-    if (error) throw error;
-
-    $('newPassword').value = '';
-    $('confirmNewPassword').value = '';
-
-    resetCompletedMessage =
-      'Kata laluan berjaya ditukar. Sila log masuk menggunakan kata laluan baharu.';
-
-    recoveryMode = false;
-
-    await db.auth.signOut();
-
-    showAuth();
-
-  } catch (error) {
-    showMessage('resetMessage', error.message, 'error');
-  } finally {
-    setButtonLoading('saveNewPasswordBtn', false);
-  }
-});
+// Fungsi reset password Admin berada dalam admin.js
+// dan tidak diubah oleh kod ini.
 
 
 // ==========================================
@@ -484,7 +309,6 @@ $('logoutBtn').addEventListener('click', async () => {
   }
 
   cart = {};
-  recoveryMode = false;
 
   showAuth();
 });
@@ -495,30 +319,13 @@ $('logoutBtn').addEventListener('click', async () => {
 // ==========================================
 
 db.auth.onAuthStateChange((event, session) => {
-
-  if (event === 'PASSWORD_RECOVERY') {
-    recoveryMode = true;
-    showResetForm();
-    return;
-  }
-
-  if (isRecoveryLink()) {
-    recoveryMode = true;
-    showResetForm();
-    return;
-  }
-
   if (event === 'SIGNED_OUT') {
-    if (!recoveryMode) {
-      showAuth();
-    }
+    showAuth();
     return;
   }
 
   if (event === 'SIGNED_IN' && session?.user) {
-    if (!recoveryMode) {
-      showStore(session.user);
-    }
+    showStore(session.user);
   }
 });
 
@@ -528,13 +335,6 @@ db.auth.onAuthStateChange((event, session) => {
 // ==========================================
 
 async function checkSession() {
-
-  if (isRecoveryLink()) {
-    recoveryMode = true;
-    showResetForm();
-    return;
-  }
-
   const { data, error } = await db.auth.getSession();
 
   if (error) {
@@ -543,9 +343,7 @@ async function checkSession() {
   }
 
   if (data.session?.user) {
-    if (!recoveryMode) {
-      showStore(data.session.user);
-    }
+    showStore(data.session.user);
   } else {
     showAuth();
   }
