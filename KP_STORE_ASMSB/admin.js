@@ -182,6 +182,51 @@ async function adminView() {
       <div id="orderSummary"></div>
       <div id="orders">Memuatkan pesanan...</div>
 
+            <hr>
+
+      <h3>➕ TAMBAH PRODUK BAHARU</h3>
+
+      <div class="product">
+        <label>Nama Produk</label>
+        <input id="newProductName" type="text"
+          placeholder="Nama produk" style="width:100%;margin:6px 0 12px;">
+
+        <label>Kategori</label>
+        <input id="newProductCategory" type="text"
+          placeholder="Kategori produk" style="width:100%;margin:6px 0 12px;">
+
+        <label>Harga (RM)</label>
+        <input id="newProductPrice" type="number"
+          min="0" step="0.01" placeholder="0.00"
+          style="width:100%;margin:6px 0 12px;">
+
+        <label>Stok Permulaan</label>
+        <input id="newProductStock" type="number"
+          min="0" step="1" placeholder="0"
+          style="width:100%;margin:6px 0 12px;">
+
+        <label>Penerangan Produk</label>
+        <input id="newProductDescription" type="text"
+          placeholder="Penerangan produk (jika ada)"
+          style="width:100%;margin:6px 0 12px;">
+
+        <label>Gambar Produk</label>
+        <input id="newProductImage" type="file"
+          accept="image/*"
+          onchange="window.previewNewProductImage()"
+          style="width:100%;margin:6px 0 12px;">
+
+        <div id="newProductImagePreview"
+          style="margin:10px 0;"></div>
+
+        <button onclick="window.addNewProduct()">
+          SIMPAN PRODUK
+        </button>
+
+        <div id="newProductNotice"
+          style="margin-top:12px;"></div>
+      </div>
+
       <hr>
 
       <h3>STOK PRODUK</h3>
@@ -235,10 +280,34 @@ async function adminView() {
   } else {
     window.allProducts = p.data || [];
 
-    $('stockList').innerHTML = window.allProducts.map(x => `
+        $('stockList').innerHTML = window.allProducts.map(x => `
       <div class="row">
-        <span>${esc(x.name)} | Stok: ${x.stock}</span>
-        <button onclick="window.stock('${x.id}',${x.stock})">Edit Stok</button>
+
+        <div style="display:flex;align-items:center;gap:12px;">
+
+          ${
+            x.image_url
+              ? `<img src="${esc(x.image_url)}"
+                   alt="${esc(x.name)}"
+                   style="width:65px;height:65px;object-fit:contain;
+                   border:1px solid #ddd;border-radius:8px;background:white;">`
+              : `<div style="width:65px;height:65px;border:1px solid #ddd;
+                   border-radius:8px;display:flex;align-items:center;
+                   justify-content:center;font-size:11px;">Tiada gambar</div>`
+          }
+
+          <span>
+            <strong>${esc(x.name)}</strong><br>
+            Stok: ${x.stock}<br>
+            RM ${rm(x.price)}
+          </span>
+
+        </div>
+
+        <button onclick="window.stock('${x.id}',${x.stock})">
+          Edit Stok
+        </button>
+
       </div>
     `).join('') || 'Tiada produk.';
   }
@@ -1808,5 +1877,234 @@ window.addEventListener('error', function(event) {
 });
 
 // ======================================================
+// TAMBAH PRODUK BAHARU + UPLOAD GAMBAR
+// ======================================================
+
+window.previewNewProductImage = function() {
+  const input = $('newProductImage');
+  const preview = $('newProductImagePreview');
+
+  if (!input || !preview) return;
+
+  const file = input.files?.[0];
+
+  if (!file) {
+    preview.innerHTML = '';
+    return;
+  }
+
+  if (!file.type.startsWith('image/')) {
+    alert('Sila pilih fail gambar sahaja.');
+    input.value = '';
+    preview.innerHTML = '';
+    return;
+  }
+
+  const imageURL = URL.createObjectURL(file);
+
+  preview.innerHTML = `
+    <p><strong>Preview Gambar Produk:</strong></p>
+    <img src="${imageURL}"
+      alt="Preview produk"
+      style="
+        width:160px;
+        height:160px;
+        object-fit:contain;
+        border:1px solid #ddd;
+        border-radius:10px;
+        padding:5px;
+        background:white;
+      ">
+  `;
+};
+
+
+window.addNewProduct = async function() {
+  if (!(await verifyAdminSession())) {
+    alert('Akses ditolak. Admin sahaja dibenarkan.');
+    return;
+  }
+
+  const name = $('newProductName')?.value.trim();
+  const category = $('newProductCategory')?.value.trim();
+  const price = Number($('newProductPrice')?.value);
+  const stock = Number($('newProductStock')?.value);
+  const description = $('newProductDescription')?.value.trim();
+  const file = $('newProductImage')?.files?.[0];
+  const notice = $('newProductNotice');
+
+  if (!name || !category) {
+    alert('Sila isi nama produk dan kategori.');
+    return;
+  }
+
+  if (
+    $('newProductPrice').value.trim() === '' ||
+    !Number.isFinite(price) ||
+    price < 0
+  ) {
+    alert('Sila masukkan harga produk yang sah.');
+    return;
+  }
+
+  if (
+    $('newProductStock').value.trim() === '' ||
+    !Number.isInteger(stock) ||
+    stock < 0
+  ) {
+    alert('Sila masukkan stok dalam nombor bulat yang sah.');
+    return;
+  }
+
+  if (!file) {
+    alert('Sila pilih gambar produk.');
+    return;
+  }
+
+  if (!file.type.startsWith('image/')) {
+    alert('Fail yang dipilih bukan gambar.');
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    alert('Saiz gambar tidak boleh melebihi 5MB.');
+    return;
+  }
+
+  if (!confirm(
+    `Tambah produk baharu?\n\n` +
+    `Nama: ${name}\n` +
+    `Kategori: ${category}\n` +
+    `Harga: RM ${rm(price)}\n` +
+    `Stok: ${stock}`
+  )) {
+    return;
+  }
+
+  const button = document.querySelector(
+    '#newProductNotice'
+  );
+
+  notice.innerHTML = 'Sedang memuat naik gambar dan menyimpan produk...';
+
+  const saveButton = document.querySelector(
+    'button[onclick="window.addNewProduct()"]'
+  );
+
+  if (saveButton) {
+    saveButton.disabled = true;
+    saveButton.textContent = 'SEDANG MENYIMPAN...';
+  }
+
+  let uploadedPath = null;
+
+  try {
+    const extension = file.name.split('.').pop().toLowerCase();
+    const safeExtension = /^[a-z0-9]+$/.test(extension)
+      ? extension
+      : 'jpg';
+
+    const filePath =
+      'products/' + Date.now() + '-' +
+      Math.random().toString(36).slice(2) +
+      '.' + safeExtension;
+
+    // UPLOAD GAMBAR KE SUPABASE STORAGE
+    const uploadResult = await db.storage
+      .from('product-images')
+      .upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: file.type
+      });
+
+    if (uploadResult.error) {
+      throw new Error(
+        'Upload gambar gagal: ' + uploadResult.error.message
+      );
+    }
+
+    uploadedPath = filePath;
+
+    // DAPATKAN PUBLIC URL GAMBAR
+    const imageResult = db.storage
+      .from('product-images')
+      .getPublicUrl(filePath);
+
+    const imageURL = imageResult.data?.publicUrl;
+
+    if (!imageURL) {
+      throw new Error('URL gambar tidak dapat diperoleh.');
+    }
+
+    // SIMPAN PRODUK KE DATABASE
+    const insertResult = await db
+      .from('products')
+      .insert([{
+        name: name,
+        category: category,
+        description: description || null,
+        price: price,
+        stock: stock,
+        image_url: imageURL,
+        is_active: true
+      }]);
+
+    if (insertResult.error) {
+      throw new Error(
+        'Gagal menyimpan produk: ' +
+        insertResult.error.message
+      );
+    }
+
+    notice.innerHTML = `
+      <p style="color:green;font-weight:bold;">
+        Produk berjaya ditambah!
+      </p>
+    `;
+
+    alert('Produk dan gambar berjaya disimpan.');
+
+    $('newProductName').value = '';
+    $('newProductCategory').value = '';
+    $('newProductPrice').value = '';
+    $('newProductStock').value = '';
+    $('newProductDescription').value = '';
+    $('newProductImage').value = '';
+    $('newProductImagePreview').innerHTML = '';
+
+    await window.adminView();
+
+  } catch (error) {
+    // Jika upload berjaya tetapi simpan produk gagal,
+    // cuba padam gambar yang telah dimuat naik.
+    if (uploadedPath) {
+      await db.storage
+        .from('product-images')
+        .remove([uploadedPath]);
+    }
+
+    notice.innerHTML = `
+      <div class="error">
+        ${esc(error.message)}
+      </div>
+    `;
+
+    alert('Tambah produk gagal: ' + error.message);
+
+  } finally {
+    const currentButton = document.querySelector(
+      'button[onclick="window.addNewProduct()"]'
+    );
+
+    if (currentButton) {
+      currentButton.disabled = false;
+      currentButton.textContent = 'SIMPAN PRODUK';
+    }
+  }
+};
+
+// ======================================================
 // END OF KP STORE ASMSB ADMIN.JS
 // ======================================================
+
