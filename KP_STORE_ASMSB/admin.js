@@ -1,3 +1,4 @@
+
 const SB_URL = 'https://njwiojbvkpoufgckpdgm.supabase.co';
 const SB_KEY = 'sb_publishable_YFOZVuOkWdGFepW-fe09zA_HhzVXshn';
 const ADMIN_EMAIL = 'ziziey900@gmail.com';
@@ -182,7 +183,7 @@ async function adminView() {
       <div id="orderSummary"></div>
       <div id="orders">Memuatkan pesanan...</div>
 
-            <hr>
+      <hr>
 
       <h3>➕ TAMBAH PRODUK BAHARU</h3>
 
@@ -280,33 +281,45 @@ async function adminView() {
   } else {
     window.allProducts = p.data || [];
 
-        $('stockList').innerHTML = window.allProducts.map(x => `
-      <div class="row">
+    // PAPAR PRODUK + FUNGSI TAMBAH / TUKAR GAMBAR
+    $('stockList').innerHTML = window.allProducts.map(x => `
+      <div class="row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border-bottom:1px solid #ddd;">
 
-        <div style="display:flex;align-items:center;gap:12px;">
-
+        <div style="width:75px;flex-shrink:0;">
           ${
             x.image_url
               ? `<img src="${esc(x.image_url)}"
                    alt="${esc(x.name)}"
-                   style="width:65px;height:65px;object-fit:contain;
-                   border:1px solid #ddd;border-radius:8px;background:white;">`
-              : `<div style="width:65px;height:65px;border:1px solid #ddd;
-                   border-radius:8px;display:flex;align-items:center;
-                   justify-content:center;font-size:11px;">Tiada gambar</div>`
+                   style="width:70px;height:70px;object-fit:contain;border-radius:8px;background:white;border:1px solid #ddd;">`
+              : `<div style="width:70px;height:70px;background:#eee;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;text-align:center;">Tiada gambar</div>`
           }
-
-          <span>
-            <strong>${esc(x.name)}</strong><br>
-            Stok: ${x.stock}<br>
-            RM ${rm(x.price)}
-          </span>
-
         </div>
 
-        <button onclick="window.stock('${x.id}',${x.stock})">
-          Edit Stok
-        </button>
+        <div style="flex:1;min-width:160px;">
+          <strong>${esc(x.name)}</strong><br>
+          Stok: ${x.stock}<br>
+          RM ${rm(x.price)}
+
+          <input
+            type="file"
+            id="productImageFile-${x.id}"
+            accept="image/png,image/jpeg,image/webp"
+            onchange="window.previewExistingProductImage('${x.id}')"
+            style="display:block;margin-top:8px;max-width:100%;"
+          >
+
+          <div id="productImagePreview-${x.id}" style="margin-top:8px;"></div>
+        </div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button onclick="window.updateExistingProductImage('${x.id}')">
+            ${x.image_url ? 'TUKAR GAMBAR' : 'TAMBAH GAMBAR'}
+          </button>
+
+          <button onclick="window.stock('${x.id}',${x.stock})">
+            Edit Stok
+          </button>
+        </div>
 
       </div>
     `).join('') || 'Tiada produk.';
@@ -2105,6 +2118,169 @@ window.addNewProduct = async function() {
 };
 
 // ======================================================
-// END OF KP STORE ASMSB ADMIN.JS
+// TAMBAH / TUKAR GAMBAR PRODUK SEDIA ADA
 // ======================================================
 
+window.previewExistingProductImage = function(productId) {
+  const input = $('productImageFile-' + productId);
+  const preview = $('productImagePreview-' + productId);
+
+  if (!input || !preview) return;
+
+  const file = input.files?.[0];
+
+  if (!file) {
+    preview.innerHTML = '';
+    return;
+  }
+
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    alert('Sila pilih gambar PNG, JPG atau WEBP sahaja.');
+    input.value = '';
+    preview.innerHTML = '';
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    alert('Saiz gambar maksimum ialah 5MB.');
+    input.value = '';
+    preview.innerHTML = '';
+    return;
+  }
+
+  if (preview.dataset.objectUrl) {
+    URL.revokeObjectURL(preview.dataset.objectUrl);
+  }
+
+  const imageURL = URL.createObjectURL(file);
+  preview.dataset.objectUrl = imageURL;
+
+  preview.innerHTML = `
+    <p style="font-size:12px;">Pratonton gambar baharu:</p>
+    <img src="${imageURL}"
+      style="width:120px;height:120px;object-fit:contain;border:1px solid #ddd;border-radius:8px;background:white;">
+  `;
+};
+
+
+// SIMPAN GAMBAR PRODUK SEDIA ADA
+
+window.updateExistingProductImage = async function(productId) {
+  if (!(await verifyAdminSession())) {
+    alert('Akses ditolak. Admin sahaja dibenarkan.');
+    return;
+  }
+
+  const input = $('productImageFile-' + productId);
+  const file = input?.files?.[0];
+
+  if (!file) {
+    alert('Sila pilih gambar terlebih dahulu.');
+    return;
+  }
+
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    alert('Format gambar tidak dibenarkan.');
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    alert('Saiz gambar maksimum ialah 5MB.');
+    return;
+  }
+
+  const product = (window.allProducts || []).find(
+    p => String(p.id) === String(productId)
+  );
+
+  if (!product) {
+    alert('Produk tidak dijumpai.');
+    return;
+  }
+
+  if (!confirm(
+    `Simpan gambar baharu untuk produk "${product.name}"?`
+  )) return;
+
+  const extensionMap = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/webp': 'webp'
+  };
+
+  const extension = extensionMap[file.type];
+
+  const filePath =
+    `products/${productId}-${Date.now()}.${extension}`;
+
+  let uploadedPath = null;
+
+  try {
+    // UPLOAD GAMBAR BAHARU
+
+    const uploadResult = await db.storage
+      .from('product-images')
+      .upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: file.type
+      });
+
+    if (uploadResult.error) {
+      throw uploadResult.error;
+    }
+
+    uploadedPath = filePath;
+
+    // DAPATKAN URL GAMBAR
+
+    const publicResult = db.storage
+      .from('product-images')
+      .getPublicUrl(filePath);
+
+    const imageURL = publicResult.data?.publicUrl;
+
+    if (!imageURL) {
+      throw new Error('URL gambar tidak dapat diperoleh.');
+    }
+
+    // KEMASKINI IMAGE_URL SAHAJA
+
+    const updateResult = await db
+      .from('products')
+      .update({ image_url: imageURL })
+      .eq('id', productId);
+
+    if (updateResult.error) {
+      throw updateResult.error;
+    }
+
+    // Gambar lama tidak dipadam.
+    // Hanya URL gambar produk dikemaskini.
+
+    alert('Gambar produk berjaya dikemaskini!');
+
+    await window.adminView();
+
+  } catch (error) {
+    // Jika kemas kini database gagal, padam gambar baharu
+    // yang baru dimuat naik supaya tiada fail yatim.
+
+    if (uploadedPath) {
+      await db.storage
+        .from('product-images')
+        .remove([uploadedPath]);
+    }
+
+    console.error('Ralat gambar produk:', error);
+
+    alert(
+      'Gagal mengemaskini gambar: ' +
+      (error.message || 'Ralat tidak diketahui.')
+    );
+  }
+};
+
+// ======================================================
+// END OF KP STORE ASMSB ADMIN.JS
+// ======================================================
