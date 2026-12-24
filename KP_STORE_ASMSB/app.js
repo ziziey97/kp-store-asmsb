@@ -791,10 +791,10 @@ $('checkoutBtn').addEventListener('click', async () => {
     );
 
     const { data, error } = await db.rpc('kp_checkout', {
-      customer_name: name,
-      phone: phone,
-      items: orderItems
-    });
+  p_customer_name: name,
+  p_customer_phone: phone,
+  p_items: orderItems
+});
 
     if (error) throw error;
 
