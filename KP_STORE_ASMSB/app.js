@@ -3,6 +3,7 @@
    KP STORE ASMSB - STAFF APP
    LOGIN, REGISTER, STORE, CART, CHECKOUT
    WHATSAPP & FORGOT PASSWORD
+   RESET PASSWORD PAGE REDIRECT
    ========================================== */
 
 const SB_URL = 'https://njwiojbvkpoufgckpdgm.supabase.co';
@@ -38,11 +39,12 @@ function isRecoveryLink() {
 
   return (
     hashParams.get('type') === 'recovery' ||
-    queryParams.get('type') === 'recovery'
+    queryParams.get('type') === 'recovery' ||
+    hashParams.has('access_token') ||
+    queryParams.has('code')
   );
 }
 
-// Kenal pasti pautan recovery sebelum semakan session.
 recoveryMode = isRecoveryLink();
 
 
@@ -200,16 +202,12 @@ function showStore(user) {
   $('staffEmail').textContent = user.email || '';
 
   $('checkoutName').value =
-    metadata.full_name ||
-    metadata.name ||
-    '';
+    metadata.full_name || metadata.name || '';
 
   $('checkoutPhone').value =
-    metadata.phone ||
-    '';
+    metadata.phone || '';
 
   showStorePage();
-
   load();
 }
 
@@ -258,11 +256,7 @@ $('loginBtn').addEventListener('click', async () => {
     }
 
   } catch (error) {
-    showMessage(
-      'loginMessage',
-      error.message,
-      'error'
-    );
+    showMessage('loginMessage', error.message, 'error');
   } finally {
     setButtonLoading('loginBtn', false);
   }
@@ -334,11 +328,7 @@ $('registerBtn').addEventListener('click', async () => {
     }
 
   } catch (error) {
-    showMessage(
-      'registerMessage',
-      error.message,
-      'error'
-    );
+    showMessage('registerMessage', error.message, 'error');
   } finally {
     setButtonLoading('registerBtn', false);
   }
@@ -347,6 +337,7 @@ $('registerBtn').addEventListener('click', async () => {
 
 // ==========================================
 // LUPA KATA LALUAN
+// REDIRECT KE reset-password.html
 // ==========================================
 
 $('forgotPasswordBtn').addEventListener('click', () => {
@@ -377,7 +368,7 @@ $('sendResetEmailBtn').addEventListener('click', async () => {
 
   try {
     const redirectUrl =
-      window.location.origin + window.location.pathname;
+      window.location.origin + '/reset-password.html';
 
     const { error } = await db.auth.resetPasswordForEmail(email, {
       redirectTo: redirectUrl
@@ -404,7 +395,8 @@ $('sendResetEmailBtn').addEventListener('click', async () => {
 
 
 // ==========================================
-// SIMPAN KATA LALUAN BAHARU
+// SIMPAN PASSWORD
+// (Fungsi asal jika reset form masih digunakan)
 // ==========================================
 
 $('saveNewPasswordBtn').addEventListener('click', async () => {
@@ -464,11 +456,7 @@ $('saveNewPasswordBtn').addEventListener('click', async () => {
     showAuth();
 
   } catch (error) {
-    showMessage(
-      'resetMessage',
-      error.message,
-      'error'
-    );
+    showMessage('resetMessage', error.message, 'error');
   } finally {
     setButtonLoading('saveNewPasswordBtn', false);
   }
@@ -503,26 +491,23 @@ $('logoutBtn').addEventListener('click', async () => {
 
 
 // ==========================================
-// AUTH STATE LISTENER - RECOVERY FIX
+// AUTH STATE LISTENER
 // ==========================================
 
 db.auth.onAuthStateChange((event, session) => {
 
-  // Password recovery
   if (event === 'PASSWORD_RECOVERY') {
     recoveryMode = true;
     showResetForm();
     return;
   }
 
-  // Jangan paparkan Store jika URL ialah pautan recovery
   if (isRecoveryLink()) {
     recoveryMode = true;
     showResetForm();
     return;
   }
 
-  // Logout
   if (event === 'SIGNED_OUT') {
     if (!recoveryMode) {
       showAuth();
@@ -530,23 +515,20 @@ db.auth.onAuthStateChange((event, session) => {
     return;
   }
 
-  // Login biasa
   if (event === 'SIGNED_IN' && session?.user) {
     if (!recoveryMode) {
       showStore(session.user);
     }
   }
-
 });
 
 
 // ==========================================
-// SEMAK SESSION - RECOVERY FIX
+// SEMAK SESSION
 // ==========================================
 
 async function checkSession() {
 
-  // Recovery link mesti didahulukan
   if (isRecoveryLink()) {
     recoveryMode = true;
     showResetForm();
