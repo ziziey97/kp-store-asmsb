@@ -1,10 +1,12 @@
 const SB_URL = 'https://njwiojbvkpoufgckpdgm.supabase.co';
 const SB_KEY = 'sb_publishable_YFOZVuOkWdGFepW-fe09zA_HhzVXshn';
+const ADMIN_EMAIL = 'ziziey900@gmail.com';
 
 const db = supabase.createClient(SB_URL, SB_KEY);
 
 window.allOrders = [];
 window.allOrderItems = [];
+window.allProducts = [];
 window.currentSalesReport = null;
 
 let currentFilter = 'All';
@@ -30,12 +32,21 @@ function malaysiaDate(timestamp = new Date()) {
   }).formatToParts(new Date(timestamp));
 
   const get = type => parts.find(p => p.type === type).value;
-
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
 function malaysiaMonth(timestamp = new Date()) {
   return malaysiaDate(timestamp).slice(0, 7);
+}
+
+async function verifyAdminSession() {
+  const { data, error } = await db.auth.getSession();
+
+  if (error || !data?.session) {
+    return false;
+  }
+
+  return String(data.session.user.email || '').toLowerCase() === ADMIN_EMAIL;
 }
 
 // ======================================================
@@ -63,6 +74,14 @@ $('login').onclick = async () => {
       return;
     }
 
+    if (
+      String(r.data.user.email || '').toLowerCase() !== ADMIN_EMAIL
+    ) {
+      await db.auth.signOut();
+      alert('Akses ditolak. Akaun ini bukan akaun Admin KP STORE.');
+      return;
+    }
+
     $('loginNotice').textContent = 'Login berjaya.';
     $('loginPanel').classList.add('hidden');
 
@@ -85,6 +104,7 @@ window.logoutAdmin = async function() {
 
   window.allOrders = [];
   window.allOrderItems = [];
+  window.allProducts = [];
   window.currentSalesReport = null;
 
   $('admin').innerHTML = '';
@@ -102,6 +122,14 @@ window.logoutAdmin = async function() {
 // ======================================================
 
 async function adminView() {
+  if (!(await verifyAdminSession())) {
+    await db.auth.signOut();
+    $('loginPanel').classList.remove('hidden');
+    $('admin').innerHTML = '';
+    alert('Akses ditolak. Sila login menggunakan akaun Admin KP STORE.');
+    return;
+  }
+
   const adminBox = $('admin');
 
   adminBox.innerHTML = `
@@ -198,13 +226,16 @@ async function adminView() {
 
   window.renderStaffManagement();
 
-  // LOAD STOK
+  // LOAD PRODUK DAN STOK
   const p = await db.from('products').select('*').order('name');
 
   if (p.error) {
     $('stockList').textContent = 'Ralat stok: ' + p.error.message;
+    window.allProducts = [];
   } else {
-    $('stockList').innerHTML = (p.data || []).map(x => `
+    window.allProducts = p.data || [];
+
+    $('stockList').innerHTML = window.allProducts.map(x => `
       <div class="row">
         <span>${esc(x.name)} | Stok: ${x.stock}</span>
         <button onclick="window.stock('${x.id}',${x.stock})">Edit Stok</button>
@@ -228,13 +259,12 @@ async function adminView() {
         Laporan tidak dapat dimuatkan kerana data pesanan gagal diambil.
       </div>
     `;
-
     return;
   }
 
   window.allOrders = o.data || [];
 
-  // LOAD ORDER ITEMS
+  // LOAD ITEM PESANAN
   const items = await db.from('order_items').select('*');
 
   if (items.error) {
@@ -259,12 +289,10 @@ async function adminView() {
         <small>Jumlah Pesanan</small>
         <strong>${window.allOrders.length}</strong>
       </div>
-
       <div class="summary-card">
         <small>Pending</small>
         <strong>${pending}</strong>
       </div>
-
       <div class="summary-card">
         <small>Completed</small>
         <strong>${completed}</strong>
@@ -304,7 +332,6 @@ window.renderSalesReport = function(mode) {
 
   const filtered = orders.filter(o => {
     const date = malaysiaDate(o.created_at);
-
     return mode === 'daily'
       ? date === selectedDate
       : date.startsWith(selectedMonth);
@@ -347,7 +374,9 @@ window.renderSalesReport = function(mode) {
     orderItems.forEach(i => {
       const productName = i.product_name || i.name || 'Produk';
       const qty = Number(i.quantity || 0);
-      const price = Number(i.price || 0);
+      const lineTotal = Number(
+        i.line_total ?? (Number(i.unit_price || 0) * qty)
+      );
 
       totalUnits += qty;
 
@@ -359,11 +388,11 @@ window.renderSalesReport = function(mode) {
       }
 
       productData[productName].quantity += qty;
-      productData[productName].total += qty * price;
+      productData[productName].total += lineTotal;
     });
   });
 
-  let staffRows = Object.entries(staffData).map(([name, data]) => `
+  const staffRows = Object.entries(staffData).map(([name, data]) => `
     <tr>
       <td>${esc(name)}</td>
       <td>${data.orders}</td>
@@ -373,7 +402,7 @@ window.renderSalesReport = function(mode) {
     </tr>
   `).join('');
 
-  let productRows = Object.entries(productData).map(([name, data]) => `
+  const productRows = Object.entries(productData).map(([name, data]) => `
     <tr>
       <td>${esc(name)}</td>
       <td>${data.quantity}</td>
@@ -387,17 +416,14 @@ window.renderSalesReport = function(mode) {
         <small>Jumlah Jualan</small>
         <strong>RM ${rm(totalSales)}</strong>
       </div>
-
       <div class="summary-card">
         <small>Pending</small>
         <strong>RM ${rm(pendingSales)}</strong>
       </div>
-
       <div class="summary-card">
         <small>Completed</small>
         <strong>RM ${rm(completedSales)}</strong>
       </div>
-
       <div class="summary-card">
         <small>Jumlah Unit</small>
         <strong>${totalUnits}</strong>
@@ -425,7 +451,7 @@ window.renderSalesReport = function(mode) {
       <table>
         <thead>
           <tr>
-            <th>Produk</th>
+            <th>Nama Produk</th>
             <th>Jumlah Unit</th>
             <th>Jumlah Jualan</th>
           </tr>
@@ -450,6 +476,7 @@ window.renderSalesReport = function(mode) {
     productData
   };
 };
+
 // ======================================================
 // ORDER MANAGEMENT
 // ======================================================
@@ -464,7 +491,6 @@ window.filterOrders = function(status) {
     : orders.filter(o => o.status === status);
 
   const container = $('orders');
-
   if (!container) return;
 
   if (!filtered.length) {
@@ -476,13 +502,20 @@ window.filterOrders = function(status) {
     const orderItems = (window.allOrderItems || [])
       .filter(i => i.order_id === order.id);
 
-    const itemsHTML = orderItems.map(item => `
-      <div class="order-item">
-        ${esc(item.product_name || item.name || 'Produk')}
-        × ${Number(item.quantity || 0)}
-        — RM ${rm(Number(item.price || 0) * Number(item.quantity || 0))}
-      </div>
-    `).join('');
+    const itemsHTML = orderItems.map(item => {
+      const lineTotal = Number(
+        item.line_total ??
+        (Number(item.unit_price || 0) * Number(item.quantity || 0))
+      );
+
+      return `
+        <div class="order-item">
+          ${esc(item.product_name || item.name || 'Produk')}
+          × ${Number(item.quantity || 0)}
+          — RM ${rm(lineTotal)}
+        </div>
+      `;
+    }).join('');
 
     const statusClass = order.status === 'Completed'
       ? 'completed'
@@ -495,7 +528,6 @@ window.filterOrders = function(status) {
             <h4>${esc(order.customer_name || 'Staff')}</h4>
             <small>${esc(order.customer_phone || '')}</small>
           </div>
-
           <span class="status ${statusClass}">
             ${esc(order.status || 'Pending')}
           </span>
@@ -503,7 +535,7 @@ window.filterOrders = function(status) {
 
         <p>
           <strong>No. Pesanan:</strong>
-          ${esc(order.id)}
+          ${esc(order.order_number || order.id)}
         </p>
 
         <p>
@@ -533,6 +565,14 @@ window.filterOrders = function(status) {
           <button class="secondary" onclick="window.viewOrderDetails('${order.id}')">
             Lihat Detail
           </button>
+
+          <button onclick="window.editOrder('${order.id}')">
+            EDIT PESANAN
+          </button>
+
+          <button class="danger" onclick="window.deleteOrder('${order.id}')">
+            HAPUS PESANAN
+          </button>
         </div>
       </div>
     `;
@@ -541,10 +581,14 @@ window.filterOrders = function(status) {
 
 // ======================================================
 // UPDATE STATUS PESANAN
-// STATUS YANG DIGUNAKAN: PENDING / COMPLETED
 // ======================================================
 
 window.updateOrderStatus = async function(orderId, newStatus) {
+  if (!(await verifyAdminSession())) {
+    alert('Akses ditolak. Admin sahaja dibenarkan.');
+    return;
+  }
+
   if (!['Pending', 'Completed'].includes(newStatus)) {
     alert('Status tidak sah.');
     return;
@@ -568,7 +612,6 @@ window.updateOrderStatus = async function(orderId, newStatus) {
     }
 
     alert('Status pesanan berjaya dikemaskini.');
-
     await window.adminView();
 
   } catch (error) {
@@ -607,7 +650,8 @@ ITEM PESANAN:
     message += `
 ${item.product_name || item.name || 'Produk'}
 Kuantiti: ${item.quantity || 0}
-Harga: RM ${rm(item.price)}
+Harga Seunit: RM ${rm(item.unit_price)}
+Jumlah: RM ${rm(item.line_total)}
 `;
   });
 
@@ -619,15 +663,383 @@ JUMLAH: RM ${rm(order.total)}
 };
 
 // ======================================================
+// EDIT PESANAN - ADMIN SAHAJA
+// ======================================================
+
+window.editOrder = async function(orderId) {
+  if (!(await verifyAdminSession())) {
+    alert('Akses ditolak. Admin sahaja dibenarkan.');
+    return;
+  }
+
+  const order = (window.allOrders || []).find(
+    x => String(x.id) === String(orderId)
+  );
+
+  if (!order) {
+    alert('Pesanan tidak dijumpai.');
+    return;
+  }
+
+  const existingItems = (window.allOrderItems || [])
+    .filter(x => String(x.order_id) === String(orderId));
+
+  if (!window.allProducts || !window.allProducts.length) {
+    alert('Senarai produk belum dimuatkan.');
+    return;
+  }
+
+  if (!existingItems.length) {
+    alert('Tiada item pesanan untuk diedit.');
+    return;
+  }
+
+  const oldEditor = document.getElementById('kpOrderEditor');
+  if (oldEditor) oldEditor.remove();
+
+  const productOptions = (selectedId = '') => {
+    return window.allProducts
+      .filter(p => p.is_active || String(p.id) === String(selectedId))
+      .map(p => `
+        <option value="${esc(p.id)}"
+          ${String(p.id) === String(selectedId) ? 'selected' : ''}>
+          ${esc(p.name)} — RM ${rm(p.price)} (Stok: ${p.stock})
+        </option>
+      `).join('');
+  };
+
+  const editor = document.createElement('div');
+  editor.id = 'kpOrderEditor';
+
+  editor.style.cssText = `
+    position:fixed;
+    inset:0;
+    z-index:99999;
+    background:rgba(0,0,0,.65);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:15px;
+    overflow:auto;
+  `;
+
+  editor.innerHTML = `
+    <div style="
+      background:white;
+      color:#222;
+      width:100%;
+      max-width:650px;
+      max-height:90vh;
+      overflow:auto;
+      border-radius:12px;
+      padding:20px;
+    ">
+      <h2>EDIT PESANAN</h2>
+
+      <p><strong>Nama Staff:</strong> ${esc(order.customer_name)}</p>
+      <p><strong>No. Pesanan:</strong> ${esc(order.order_number || order.id)}</p>
+
+      <hr>
+
+      <div id="kpEditOrderRows">
+        ${existingItems.map(item => `
+          <div class="kp-edit-row"
+            style="border:1px solid #ddd;padding:12px;margin-bottom:10px;border-radius:8px;">
+
+            <label>Produk</label>
+
+            <select class="kp-edit-product"
+              style="width:100%;padding:10px;margin:5px 0 10px;">
+              ${productOptions(item.product_id)}
+            </select>
+
+            <label>Kuantiti</label>
+
+            <input
+              class="kp-edit-quantity"
+              type="number"
+              min="1"
+              step="1"
+              value="${Number(item.quantity)}"
+              style="width:100%;padding:10px;margin:5px 0 10px;"
+            >
+
+            <button type="button" class="danger"
+              onclick="this.closest('.kp-edit-row').remove();window.updateEditOrderTotal();">
+              Buang Produk
+            </button>
+          </div>
+        `).join('')}
+      </div>
+
+      <button type="button" class="secondary"
+        onclick="window.addEditOrderProduct()">
+        + TAMBAH PRODUK
+      </button>
+
+      <hr>
+
+      <h3 id="kpEditOrderTotal">Jumlah: RM 0.00</h3>
+
+      <div class="admin-tools">
+        <button onclick="window.saveEditOrder('${esc(orderId)}')">
+          SIMPAN PERUBAHAN
+        </button>
+
+        <button class="secondary"
+          onclick="document.getElementById('kpOrderEditor').remove()">
+          BATAL
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(editor);
+
+  editor.querySelectorAll(
+    '.kp-edit-product, .kp-edit-quantity'
+  ).forEach(input => {
+    input.addEventListener('change', window.updateEditOrderTotal);
+    input.addEventListener('input', window.updateEditOrderTotal);
+  });
+
+  window.updateEditOrderTotal();
+};
+
+// ======================================================
+// TAMBAH PRODUK DALAM EDIT PESANAN
+// ======================================================
+
+window.addEditOrderProduct = function() {
+  const container = $('kpEditOrderRows');
+  if (!container) return;
+
+  const availableProducts = (window.allProducts || [])
+    .filter(p => p.is_active);
+
+  if (!availableProducts.length) {
+    alert('Tiada produk aktif tersedia.');
+    return;
+  }
+
+  const row = document.createElement('div');
+  row.className = 'kp-edit-row';
+
+  row.style.cssText = `
+    border:1px solid #ddd;
+    padding:12px;
+    margin-bottom:10px;
+    border-radius:8px;
+  `;
+
+  row.innerHTML = `
+    <label>Produk</label>
+
+    <select class="kp-edit-product"
+      style="width:100%;padding:10px;margin:5px 0 10px;">
+      ${availableProducts.map(p => `
+        <option value="${esc(p.id)}">
+          ${esc(p.name)} — RM ${rm(p.price)} (Stok: ${p.stock})
+        </option>
+      `).join('')}
+    </select>
+
+    <label>Kuantiti</label>
+
+    <input
+      class="kp-edit-quantity"
+      type="number"
+      min="1"
+      step="1"
+      value="1"
+      style="width:100%;padding:10px;margin:5px 0 10px;"
+    >
+
+    <button type="button" class="danger"
+      onclick="this.closest('.kp-edit-row').remove();window.updateEditOrderTotal();">
+      Buang Produk
+    </button>
+  `;
+
+  container.appendChild(row);
+
+  row.querySelectorAll(
+    '.kp-edit-product, .kp-edit-quantity'
+  ).forEach(input => {
+    input.addEventListener('change', window.updateEditOrderTotal);
+    input.addEventListener('input', window.updateEditOrderTotal);
+  });
+
+  window.updateEditOrderTotal();
+};
+
+// ======================================================
+// KIRA JUMLAH EDIT PESANAN
+// ======================================================
+
+window.updateEditOrderTotal = function() {
+  const rows = document.querySelectorAll('.kp-edit-row');
+  let total = 0;
+
+  rows.forEach(row => {
+    const productId = row.querySelector('.kp-edit-product')?.value;
+    const quantity = Number(
+      row.querySelector('.kp-edit-quantity')?.value || 0
+    );
+
+    const product = (window.allProducts || []).find(
+      p => String(p.id) === String(productId)
+    );
+
+    if (product && quantity > 0) {
+      total += Number(product.price) * quantity;
+    }
+  });
+
+  const totalBox = $('kpEditOrderTotal');
+
+  if (totalBox) {
+    totalBox.textContent = 'Jumlah: RM ' + rm(total);
+  }
+};
+
+// ======================================================
+// SIMPAN EDIT PESANAN
+// ======================================================
+
+window.saveEditOrder = async function(orderId) {
+  if (!(await verifyAdminSession())) {
+    alert('Akses ditolak. Admin sahaja dibenarkan.');
+    return;
+  }
+
+  const rows = document.querySelectorAll('.kp-edit-row');
+
+  if (!rows.length) {
+    alert('Pesanan mesti mempunyai sekurang-kurangnya satu produk.');
+    return;
+  }
+
+  const items = [];
+  const usedProducts = new Set();
+
+  for (const row of rows) {
+    const productId = row.querySelector('.kp-edit-product')?.value;
+    const quantityText = row.querySelector('.kp-edit-quantity')?.value;
+    const quantity = Number(quantityText);
+
+    if (!productId || !Number.isInteger(quantity) || quantity < 1) {
+      alert('Sila semak produk dan kuantiti. Kuantiti mestilah nombor bulat sekurang-kurangnya 1.');
+      return;
+    }
+
+    if (usedProducts.has(productId)) {
+      alert('Produk yang sama dipilih lebih daripada sekali. Sila gabungkan kuantitinya.');
+      return;
+    }
+
+    usedProducts.add(productId);
+
+    items.push({
+      product_id: productId,
+      quantity
+    });
+  }
+
+  const confirmation = confirm(
+    'Simpan perubahan pesanan ini?\n\n' +
+    'Stok lama akan dipulangkan dan stok baharu akan dikira semula.'
+  );
+
+  if (!confirmation) return;
+
+  try {
+    const result = await db.rpc('kp_admin_edit_order', {
+      p_order_id: orderId,
+      p_items: items
+    });
+
+    if (result.error) {
+      alert('Gagal edit pesanan: ' + result.error.message);
+      return;
+    }
+
+    alert('Pesanan berjaya dikemaskini.');
+
+    const editor = $('kpOrderEditor');
+    if (editor) editor.remove();
+
+    await window.adminView();
+
+  } catch (error) {
+    alert('Ralat edit pesanan: ' + error.message);
+  }
+};
+
+// ======================================================
+// HAPUS PESANAN - ADMIN SAHAJA
+// ======================================================
+
+window.deleteOrder = async function(orderId) {
+  if (!(await verifyAdminSession())) {
+    alert('Akses ditolak. Admin sahaja dibenarkan.');
+    return;
+  }
+
+  const order = (window.allOrders || []).find(
+    x => String(x.id) === String(orderId)
+  );
+
+  if (!order) {
+    alert('Pesanan tidak dijumpai.');
+    return;
+  }
+
+  const confirmation = confirm(
+    'AMARAN: HAPUS PESANAN\n\n' +
+    'Nama Staff: ' + (order.customer_name || '-') + '\n' +
+    'No. Pesanan: ' + (order.order_number || order.id) + '\n' +
+    'Jumlah: RM ' + rm(order.total) + '\n\n' +
+    'Pesanan ini akan dipadam secara kekal.\n' +
+    'Stok produk akan dipulangkan secara automatik.\n\n' +
+    'Adakah anda pasti mahu meneruskan?'
+  );
+
+  if (!confirmation) return;
+
+  try {
+    const result = await db.rpc('kp_admin_delete_order', {
+      p_order_id: orderId
+    });
+
+    if (result.error) {
+      alert('Gagal hapus pesanan: ' + result.error.message);
+      return;
+    }
+
+    alert(
+      'Pesanan berjaya dihapuskan.\n\n' +
+      'Stok produk telah dipulangkan.'
+    );
+
+    await window.adminView();
+
+  } catch (error) {
+    alert('Ralat hapus pesanan: ' + error.message);
+  }
+};
+
+// ======================================================
 // EDIT STOK PRODUK
 // ======================================================
 
 window.stock = async function(productId, currentStock) {
-  const newStock = prompt(
-    'Masukkan stok baharu:',
-    currentStock
-  );
+  if (!(await verifyAdminSession())) {
+    alert('Akses ditolak. Admin sahaja dibenarkan.');
+    return;
+  }
 
+  const newStock = prompt('Masukkan stok baharu:', currentStock);
   if (newStock === null) return;
 
   const stockValue = Number(newStock);
@@ -653,7 +1065,6 @@ window.stock = async function(productId, currentStock) {
     }
 
     alert('Stok berjaya dikemaskini.');
-
     await window.adminView();
 
   } catch (error) {
@@ -678,8 +1089,8 @@ window.downloadProductImportTemplate = function() {
   );
 
   const url = URL.createObjectURL(blob);
-
   const link = document.createElement('a');
+
   link.href = url;
   link.download = 'KP_STORE_TEMPLATE_PRODUK.csv';
 
@@ -695,6 +1106,11 @@ window.downloadProductImportTemplate = function() {
 // ======================================================
 
 window.importProductsCSV = async function() {
+  if (!(await verifyAdminSession())) {
+    alert('Akses ditolak. Admin sahaja dibenarkan.');
+    return;
+  }
+
   const fileInput = $('productImportFile');
   const notice = $('productImportNotice');
 
@@ -746,7 +1162,6 @@ window.importProductsCSV = async function() {
     }
 
     result.push(current.trim());
-
     return result;
   };
 
@@ -790,12 +1205,7 @@ window.importProductsCSV = async function() {
       return;
     }
 
-    products.push({
-      name,
-      category,
-      price,
-      stock
-    });
+    products.push({ name, category, price, stock });
   }
 
   if (!products.length) {
@@ -822,13 +1232,10 @@ window.importProductsCSV = async function() {
       return;
     }
 
-    notice.textContent =
-      `${products.length} produk berjaya diimport.`;
-
+    notice.textContent = `${products.length} produk berjaya diimport.`;
     alert(`${products.length} produk berjaya diimport.`);
 
     fileInput.value = '';
-
     await window.adminView();
 
   } catch (error) {
@@ -836,13 +1243,13 @@ window.importProductsCSV = async function() {
     alert('Ralat: ' + error.message);
   }
 };
+
 // ======================================================
 // CATEGORY MANAGEMENT
 // ======================================================
 
 window.loadCategories = async function() {
   const container = $('categoryList');
-
   if (!container) return;
 
   const result = await db
@@ -870,16 +1277,12 @@ window.loadCategories = async function() {
   container.innerHTML = categories.map(category => `
     <div class="row">
       <span>${esc(category.name)}</span>
-
       <div class="admin-tools">
-        <button
-          class="secondary"
+        <button class="secondary"
           onclick="window.editCategory('${category.id}','${esc(category.name)}')">
           Edit
         </button>
-
-        <button
-          class="danger"
+        <button class="danger"
           onclick="window.deleteCategory('${category.id}','${esc(category.name)}')">
           Padam
         </button>
@@ -893,8 +1296,12 @@ window.loadCategories = async function() {
 // ======================================================
 
 window.addCategory = async function() {
-  const input = $('newCategoryName');
+  if (!(await verifyAdminSession())) {
+    alert('Akses ditolak. Admin sahaja dibenarkan.');
+    return;
+  }
 
+  const input = $('newCategoryName');
   if (!input) return;
 
   const name = input.value.trim();
@@ -904,11 +1311,7 @@ window.addCategory = async function() {
     return;
   }
 
-  const confirmation = confirm(
-    `Tambah kategori "${name}"?`
-  );
-
-  if (!confirmation) return;
+  if (!confirm(`Tambah kategori "${name}"?`)) return;
 
   try {
     const result = await db
@@ -921,7 +1324,6 @@ window.addCategory = async function() {
     }
 
     alert('Kategori berjaya ditambah.');
-
     input.value = '';
 
     await window.loadCategories();
@@ -936,11 +1338,12 @@ window.addCategory = async function() {
 // ======================================================
 
 window.editCategory = async function(categoryId, oldName) {
-  const newName = prompt(
-    'Masukkan nama kategori baharu:',
-    oldName
-  );
+  if (!(await verifyAdminSession())) {
+    alert('Akses ditolak. Admin sahaja dibenarkan.');
+    return;
+  }
 
+  const newName = prompt('Masukkan nama kategori baharu:', oldName);
   if (newName === null) return;
 
   const cleanName = newName.trim();
@@ -952,11 +1355,9 @@ window.editCategory = async function(categoryId, oldName) {
 
   if (cleanName === oldName) return;
 
-  const confirmation = confirm(
-    `Tukar nama kategori "${oldName}" kepada "${cleanName}"?`
-  );
-
-  if (!confirmation) return;
+  if (!confirm(`Tukar nama kategori "${oldName}" kepada "${cleanName}"?`)) {
+    return;
+  }
 
   try {
     const result = await db
@@ -985,11 +1386,14 @@ window.editCategory = async function(categoryId, oldName) {
 // ======================================================
 
 window.deleteCategory = async function(categoryId, categoryName) {
-  const confirmation = confirm(
-    `Adakah anda pasti mahu memadam kategori "${categoryName}"?`
-  );
+  if (!(await verifyAdminSession())) {
+    alert('Akses ditolak. Admin sahaja dibenarkan.');
+    return;
+  }
 
-  if (!confirmation) return;
+  if (!confirm(`Adakah anda pasti mahu memadam kategori "${categoryName}"?`)) {
+    return;
+  }
 
   try {
     const result = await db
@@ -1003,7 +1407,6 @@ window.deleteCategory = async function(categoryId, categoryName) {
     }
 
     alert('Kategori berjaya dipadam.');
-
     await window.loadCategories();
 
   } catch (error) {
@@ -1024,9 +1427,7 @@ window.downloadSalesPDF = function(mode) {
   }
 
   if (typeof window.jspdf === 'undefined') {
-    alert(
-      'Library PDF tidak dijumpai. Pastikan jsPDF dimuatkan dalam HTML Admin.'
-    );
+    alert('Library PDF tidak dijumpai. Pastikan jsPDF dimuatkan dalam HTML Admin.');
     return;
   }
 
@@ -1045,59 +1446,23 @@ window.downloadSalesPDF = function(mode) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
 
-  doc.text('KP STORE ASMSB', 148, 15, {
-    align: 'center'
-  });
+  doc.text('KP STORE ASMSB', 148, 15, { align: 'center' });
 
   doc.setFontSize(13);
-
-  doc.text('LAPORAN JUALAN STAFF', 148, 23, {
-    align: 'center'
-  });
+  doc.text('LAPORAN JUALAN STAFF', 148, 23, { align: 'center' });
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
 
-  doc.text(
-    `Tempoh Laporan: ${dateLabel}`,
-    14,
-    32
-  );
-
-  doc.text(
-    `Tarikh Cetakan: ${malaysiaDate()}`,
-    14,
-    38
-  );
-
-  doc.text(
-    `Jumlah Jualan: RM ${rm(report.totalSales)}`,
-    14,
-    46
-  );
-
-  doc.text(
-    `Jumlah Pending: RM ${rm(report.pendingSales)}`,
-    14,
-    52
-  );
-
-  doc.text(
-    `Jumlah Completed: RM ${rm(report.completedSales)}`,
-    14,
-    58
-  );
-
-  doc.text(
-    `Jumlah Unit: ${report.totalUnits}`,
-    14,
-    64
-  );
+  doc.text(`Tempoh Laporan: ${dateLabel}`, 14, 32);
+  doc.text(`Tarikh Cetakan: ${malaysiaDate()}`, 14, 38);
+  doc.text(`Jumlah Jualan: RM ${rm(report.totalSales)}`, 14, 46);
+  doc.text(`Jumlah Pending: RM ${rm(report.pendingSales)}`, 14, 52);
+  doc.text(`Jumlah Completed: RM ${rm(report.completedSales)}`, 14, 58);
+  doc.text(`Jumlah Unit: ${report.totalUnits}`, 14, 64);
 
   if (typeof doc.autoTable !== 'function') {
-    alert(
-      'Plugin AutoTable tidak dijumpai. Pastikan jspdf-autotable dimuatkan dalam HTML Admin.'
-    );
+    alert('Plugin AutoTable tidak dijumpai. Pastikan jspdf-autotable dimuatkan dalam HTML Admin.');
     return;
   }
 
@@ -1138,12 +1503,7 @@ window.downloadSalesPDF = function(mode) {
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
-
-  doc.text(
-    'RINGKASAN JUALAN PRODUK',
-    14,
-    nextY
-  );
+  doc.text('RINGKASAN JUALAN PRODUK', 14, nextY);
 
   const productRows = Object.entries(report.productData).map(
     ([name, data]) => [
@@ -1178,14 +1538,19 @@ window.downloadSalesPDF = function(mode) {
 
   doc.save(filename);
 };
+
 // ======================================================
 // STAFF MANAGEMENT
 // ======================================================
 
 window.renderStaffManagement = async function() {
   const container = $('staffManagement');
-
   if (!container) return;
+
+  if (!(await verifyAdminSession())) {
+    container.innerHTML = '<p class="error">Sesi Admin tamat. Sila login semula.</p>';
+    return;
+  }
 
   container.innerHTML = `
     <div class="product">
@@ -1194,18 +1559,6 @@ window.renderStaffManagement = async function() {
   `;
 
   try {
-    const { data: sessionData, error: sessionError } =
-      await db.auth.getSession();
-
-    if (sessionError || !sessionData.session) {
-      container.innerHTML = `
-        <p class="error">
-          Sesi Admin tamat. Sila login semula.
-        </p>
-      `;
-      return;
-    }
-
     const result = await db.functions.invoke(
       'kp-admin-reset-password',
       {
@@ -1239,9 +1592,7 @@ window.renderStaffManagement = async function() {
     const users = response.users || [];
 
     if (!users.length) {
-      container.innerHTML = `
-        <p>Tiada akaun staff dijumpai.</p>
-      `;
+      container.innerHTML = '<p>Tiada akaun staff dijumpai.</p>';
       return;
     }
 
@@ -1270,9 +1621,7 @@ window.renderStaffManagement = async function() {
             ${users.map(user => `
               <tr class="staff-row">
                 <td>${esc(user.name || user.full_name || '-')}</td>
-
                 <td>${esc(user.email || '-')}</td>
-
                 <td>
                   ${
                     user.confirmed_at || user.email_confirmed_at
@@ -1280,10 +1629,8 @@ window.renderStaffManagement = async function() {
                       : '<span class="status pending">Belum Disahkan</span>'
                   }
                 </td>
-
                 <td>
-                  <button
-                    onclick="window.resetStaffPassword('${esc(user.id)}','${esc(user.email || '')}')">
+                  <button onclick="window.resetStaffPassword('${esc(user.id)}','${esc(user.email || '')}')">
                     Reset Password
                   </button>
                 </td>
@@ -1322,10 +1669,7 @@ window.searchStaff = function() {
 
   rows.forEach(row => {
     const text = row.textContent.toLowerCase();
-
-    row.style.display = text.includes(searchText)
-      ? ''
-      : 'none';
+    row.style.display = text.includes(searchText) ? '' : 'none';
   });
 };
 
@@ -1334,6 +1678,11 @@ window.searchStaff = function() {
 // ======================================================
 
 window.resetStaffPassword = async function(userId, email) {
+  if (!(await verifyAdminSession())) {
+    alert('Akses ditolak. Admin sahaja dibenarkan.');
+    return;
+  }
+
   if (!userId || !email) {
     alert('Maklumat staff tidak lengkap.');
     return;
@@ -1361,11 +1710,9 @@ window.resetStaffPassword = async function(userId, email) {
     return;
   }
 
-  const confirmation = confirm(
-    `Adakah anda pasti mahu reset password untuk ${email}?`
-  );
-
-  if (!confirmation) return;
+  if (!confirm(`Adakah anda pasti mahu reset password untuk ${email}?`)) {
+    return;
+  }
 
   try {
     const result = await db.functions.invoke(
@@ -1380,29 +1727,22 @@ window.resetStaffPassword = async function(userId, email) {
     );
 
     if (result.error) {
-      alert(
-        'Reset password gagal: ' +
-        result.error.message
-      );
+      alert('Reset password gagal: ' + result.error.message);
       return;
     }
 
     if (result.data?.error) {
-      alert(
-        'Reset password gagal: ' +
-        result.data.error
-      );
+      alert('Reset password gagal: ' + result.data.error);
       return;
     }
 
-    alert(
-      `Password staff ${email} berjaya direset.`
-    );
+    alert(`Password staff ${email} berjaya direset.`);
 
   } catch (error) {
     alert('Ralat reset password: ' + error.message);
   }
 };
+
 // ======================================================
 // INITIALIZATION
 // ======================================================
@@ -1419,8 +1759,18 @@ document.addEventListener('DOMContentLoaded', async function() {
     const session = data?.session;
 
     if (session) {
+      if (
+        String(session.user.email || '').toLowerCase() !== ADMIN_EMAIL
+      ) {
+        await db.auth.signOut();
+        $('loginPanel').classList.remove('hidden');
+        alert('Akses ditolak. Sila gunakan akaun Admin KP STORE.');
+        return;
+      }
+
       $('loginPanel').classList.add('hidden');
       await window.adminView();
+
     } else {
       $('loginPanel').classList.remove('hidden');
     }
