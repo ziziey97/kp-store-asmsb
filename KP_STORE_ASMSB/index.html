@@ -10,6 +10,16 @@
 * {
   box-sizing: border-box;
 }
+  
+.forgot-password-notice {
+  text-align: center;
+  font-size: 13px;
+  color: #7b3f00;
+  margin-top: 12px;
+  cursor: default;
+  user-select: none;
+}
+
 
 body {
   margin: 0;
@@ -328,9 +338,11 @@ button:disabled {
         type="button"
         class="link-btn"
         id="forgotPasswordBtn"
-      >
-        Lupa Kata Laluan?
-      </button>
+      
+<p id="forgotPasswordBtn" class="forgot-password-notice">
+  Terlupa kata laluan? Hubungi Admin untuk reset..
+</p>
+
 
       <button
         type="button"
