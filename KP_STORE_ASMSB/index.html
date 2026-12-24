@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ms">
 <head>
@@ -10,16 +11,6 @@
 * {
   box-sizing: border-box;
 }
-  
-.forgot-password-notice {
-  text-align: center;
-  font-size: 13px;
-  color: #7b3f00;
-  margin-top: 12px;
-  cursor: default;
-  user-select: none;
-}
-
 
 body {
   margin: 0;
@@ -32,30 +23,35 @@ body {
   background-attachment: fixed;
 }
 
+/* HEADER BANNER ADABI */
 header {
+  width: 100%;
+  padding: 0;
+  margin: 0;
   background: #b5121b;
-  color: white;
-  padding: 20px 16px;
-  text-align: center;
+  overflow: hidden;
 }
 
-header img {
-  width: 150px;
-  max-width: 80%;
+.header-banner {
+  display: block;
+  width: 100%;
   height: auto;
-  object-fit: contain;
-  margin-bottom: 8px;
+  max-height: 300px;
+  object-fit: cover;
+  object-position: center;
 }
 
-header h1 {
-  margin: 5px 0;
-  font-size: 25px;
+/* NOTIS LUPA PASSWORD */
+.forgot-password-notice {
+  text-align: center;
+  font-size: 13px;
+  color: #7b3f00;
+  margin: 12px 0 18px;
+  cursor: default;
+  user-select: none;
 }
 
-header p {
-  margin: 5px 0;
-}
-
+/* CONTAINER */
 .container {
   width: 100%;
   max-width: 1100px;
@@ -273,7 +269,14 @@ button:disabled {
   display: none;
 }
 
+/* RESPONSIVE */
 @media (max-width: 650px) {
+  .header-banner {
+    width: 100%;
+    height: auto;
+    max-height: none;
+  }
+
   .toolbar {
     grid-template-columns: 1fr;
   }
@@ -293,18 +296,23 @@ button:disabled {
   .cart-total {
     text-align: left;
   }
+
+  .container {
+    margin-top: 15px;
+  }
 }
 </style>
 </head>
 
 <body>
 
+<!-- HEADER ADABI -->
 <header>
-  <img src="Adabi_logo.png" alt="Logo ADABI"
-       onerror="this.style.display='none'">
-
-  <h1>KP STORE ASMSB</h1>
-  <p>Online Purchase System - Staff</p>
+  <img
+    src="kp-store-banner.png"
+    alt="KP STORE ASMSB - ADABI"
+    class="header-banner"
+  >
 </header>
 
 <div class="container">
@@ -334,15 +342,9 @@ button:disabled {
 
       <button id="loginBtn">LOG MASUK</button>
 
-      <button
-        type="button"
-        class="link-btn"
-        id="forgotPasswordBtn"
-      
-<p id="forgotPasswordBtn" class="forgot-password-notice">
-  Terlupa kata laluan? Hubungi Admin untuk reset..
-</p>
-
+      <p class="forgot-password-notice">
+        Terlupa kata laluan? Hubungi Admin untuk reset..
+      </p>
 
       <button
         type="button"
@@ -356,8 +358,11 @@ button:disabled {
     </div>
 
     <!-- REGISTER -->
-    <div class="card auth-card" id="registerForm"
-         style="display:none">
+    <div
+      class="card auth-card"
+      id="registerForm"
+      style="display:none"
+    >
 
       <h2>Daftar Akaun Staff</h2>
 
@@ -409,82 +414,20 @@ button:disabled {
       <div id="registerMessage" class="message"></div>
     </div>
 
-    <!-- FORGOT PASSWORD -->
-    <div class="card auth-card" id="forgotForm"
-         style="display:none">
-
-      <h2>Lupa Kata Laluan?</h2>
-
-      <p>
-        Masukkan email akaun staff anda.
-        Kami akan menghantar pautan untuk menetapkan kata laluan baharu.
-      </p>
-
-      <input
-        type="email"
-        id="forgotEmail"
-        placeholder="Email akaun staff"
-        autocomplete="email"
-      >
-
-      <button id="sendResetEmailBtn">
-        HANTAR PAUTAN RESET
-      </button>
-
-      <button
-        type="button"
-        class="secondary-btn"
-        id="backToLoginFromForgot"
-      >
-        KEMBALI KE LOGIN
-      </button>
-
-      <div id="forgotMessage" class="message"></div>
-    </div>
-
-    <!-- RESET PASSWORD -->
-    <div class="card auth-card" id="resetPasswordForm"
-         style="display:none">
-
-      <h2>Tetapkan Kata Laluan Baharu</h2>
-
-      <p>
-        Masukkan kata laluan baharu untuk akaun anda.
-      </p>
-
-      <input
-        type="password"
-        id="newPassword"
-        placeholder="Kata Laluan Baharu"
-        autocomplete="new-password"
-      >
-
-      <input
-        type="password"
-        id="confirmNewPassword"
-        placeholder="Sahkan Kata Laluan Baharu"
-        autocomplete="new-password"
-      >
-
-      <button id="saveNewPasswordBtn">
-        SIMPAN KATA LALUAN
-      </button>
-
-      <div id="resetMessage" class="message"></div>
-    </div>
-
   </section>
 
   <!-- STORE SECTION -->
   <section id="storeSection" style="display:none">
 
     <div class="card user-bar">
+
       <div>
         <h3 id="staffName">Staff</h3>
         <div id="staffEmail"></div>
       </div>
 
       <button id="logoutBtn">LOG KELUAR</button>
+
     </div>
 
     <!-- STORE PAGE -->
