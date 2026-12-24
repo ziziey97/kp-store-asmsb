@@ -1,4 +1,3 @@
-
 const SB_URL = 'https://njwiojbvkpoufgckpdgm.supabase.co';
 const SB_KEY = 'sb_publishable_YFOZVuOkWdGFepW-fe09zA_HhzVXshn';
 
@@ -112,6 +111,15 @@ async function adminView() {
 
       <hr>
 
+      <h3>STAFF MANAGEMENT</h3>
+      <p>Urus akaun staff KP STORE ASMSB dan reset kata laluan staff yang terlupa.</p>
+      <div class="admin-tools">
+        <button onclick="window.renderStaffManagement()">REFRESH SENARAI STAFF</button>
+      </div>
+      <div id="staffManagement">Memuatkan senarai staff...</div>
+
+      <hr>
+
       <h3>LAPORAN JUALAN STAFF</h3>
 
       <div class="product">
@@ -153,27 +161,42 @@ async function adminView() {
 
       <hr>
       <h3>IMPORT PRODUK SECARA PUKAL (CSV / EXCEL)</h3>
-      <p>Gunakan fail CSV dengan lajur: <strong>name, category, price, stock</strong>. Untuk Excel, simpan dahulu sebagai CSV UTF-8.</p>
+      <p>
+        Gunakan fail CSV dengan lajur:
+        <strong>name, category, price, stock</strong>.
+        Untuk Excel, simpan dahulu sebagai CSV UTF-8.
+      </p>
+
       <div class="admin-tools">
-        <button class="secondary" onclick="window.downloadProductImportTemplate()">Download Template CSV</button>
+        <button class="secondary" onclick="window.downloadProductImportTemplate()">
+          Download Template CSV
+        </button>
         <input type="file" id="productImportFile" accept=".csv,text/csv">
         <button onclick="window.importProductsCSV()">Import Produk</button>
       </div>
+
       <div id="productImportNotice"></div>
 
       <hr>
       <h3>URUS KATEGORI PRODUK</h3>
-      <p>Tambah kategori, ubah nama kategori, padam kategori, dan tetapkan kategori untuk produk.</p>
+      <p>
+        Tambah kategori, ubah nama kategori, padam kategori,
+        dan tetapkan kategori untuk produk.
+      </p>
+
       <div class="admin-tools">
         <input id="newCategoryName" placeholder="Nama kategori baharu">
         <button onclick="window.addCategory()">+ Tambah Kategori</button>
       </div>
+
       <div id="categoryList">Memuatkan kategori...</div>
     </section>
   `;
 
   $('reportDate').value = malaysiaDate();
   $('reportMonth').value = malaysiaMonth();
+
+  window.renderStaffManagement();
 
   // LOAD STOK
   const p = await db.from('products').select('*').order('name');
@@ -182,25 +205,10 @@ async function adminView() {
     $('stockList').textContent = 'Ralat stok: ' + p.error.message;
   } else {
     $('stockList').innerHTML = (p.data || []).map(x => `
-      <article class="product">
-        <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap">
-          ${x.image_url
-            ? `<img src="${esc(x.image_url)}" alt="${esc(x.name)}" style="width:72px;height:72px;object-fit:contain;background:#fff;border:1px solid #ddd;border-radius:8px;padding:4px">`
-            : `<div style="width:72px;height:72px;display:flex;align-items:center;justify-content:center;background:#f1f1f1;border:1px solid #ddd;border-radius:8px;font-size:11px;color:#777">Tiada gambar</div>`}
-          <div style="flex:1;min-width:180px">
-            <strong>${esc(x.name)}</strong><br>
-            <span>RM ${rm(x.price)} | Stok: ${x.stock}</span><br>
-            <small>${esc(x.category || 'Tiada kategori')}</small>
-          </div>
-          <button onclick="window.stock('${x.id}',${x.stock})">Edit Stok</button>
-        </div>
-        <div class="admin-tools" style="margin-top:10px">
-          <label style="font-weight:bold">Gambar produk:
-            <input type="file" accept="image/*" onchange="window.uploadProductImage('${x.id}',this)">
-          </label>
-          ${x.image_url ? `<button class="secondary" onclick="window.removeProductImage('${x.id}')">Buang Gambar</button>` : ''}
-        </div>
-      </article>
+      <div class="row">
+        <span>${esc(x.name)} | Stok: ${x.stock}</span>
+        <button onclick="window.stock('${x.id}',${x.stock})">Edit Stok</button>
+      </div>
     `).join('') || 'Tiada produk.';
   }
 
@@ -214,9 +222,13 @@ async function adminView() {
     $('orders').innerHTML = `
       <div class="error">Ralat memuatkan pesanan: ${esc(o.error.message)}</div>
     `;
+
     $('salesReport').innerHTML = `
-      <div class="error">Laporan tidak dapat dimuatkan kerana data pesanan gagal diambil.</div>
+      <div class="error">
+        Laporan tidak dapat dimuatkan kerana data pesanan gagal diambil.
+      </div>
     `;
+
     return;
   }
 
@@ -247,10 +259,12 @@ async function adminView() {
         <small>Jumlah Pesanan</small>
         <strong>${window.allOrders.length}</strong>
       </div>
+
       <div class="summary-card">
         <small>Pending</small>
         <strong>${pending}</strong>
       </div>
+
       <div class="summary-card">
         <small>Completed</small>
         <strong>${completed}</strong>
@@ -316,15 +330,14 @@ window.renderSalesReport = function(mode) {
     if (!staffData[staff]) {
       staffData[staff] = {
         orders: 0,
-        sales: 0,
-        units: 0,
+        total: 0,
         pending: 0,
         completed: 0
       };
     }
 
     staffData[staff].orders++;
-    staffData[staff].sales += amount;
+    staffData[staff].total += amount;
 
     if (o.status === 'Pending') staffData[staff].pending += amount;
     if (o.status === 'Completed') staffData[staff].completed += amount;
@@ -332,729 +345,1118 @@ window.renderSalesReport = function(mode) {
     const orderItems = items.filter(i => i.order_id === o.id);
 
     orderItems.forEach(i => {
-      const quantity = Number(i.quantity || 0);
-      const productName = i.product_name || 'Produk tidak diketahui';
-      const lineTotal = Number(i.line_total || 0);
+      const productName = i.product_name || i.name || 'Produk';
+      const qty = Number(i.quantity || 0);
+      const price = Number(i.price || 0);
 
-      staffData[staff].units += quantity;
-      totalUnits += quantity;
+      totalUnits += qty;
 
       if (!productData[productName]) {
         productData[productName] = {
-          units: 0,
-          sales: 0,
-          orderIds: new Set()
+          quantity: 0,
+          total: 0
         };
       }
 
-      productData[productName].units += quantity;
-      productData[productName].sales += lineTotal;
-      productData[productName].orderIds.add(o.id);
+      productData[productName].quantity += qty;
+      productData[productName].total += qty * price;
     });
   });
 
-  const staffRows = Object.entries(staffData)
-    .sort((a, b) => b[1].sales - a[1].sales)
-    .map(([name, d]) => [
-      name,
-      d.orders,
-      d.units,
-      rm(d.pending),
-      rm(d.completed),
-      rm(d.sales)
-    ]);
+  let staffRows = Object.entries(staffData).map(([name, data]) => `
+    <tr>
+      <td>${esc(name)}</td>
+      <td>${data.orders}</td>
+      <td>RM ${rm(data.total)}</td>
+      <td>RM ${rm(data.pending)}</td>
+      <td>RM ${rm(data.completed)}</td>
+    </tr>
+  `).join('');
 
-  const productRows = Object.entries(productData)
-    .sort((a, b) => b[1].units - a[1].units)
-    .map(([name, d]) => [
-      name,
-      d.units,
-      d.orderIds.size,
-      rm(d.sales)
-    ]);
+  let productRows = Object.entries(productData).map(([name, data]) => `
+    <tr>
+      <td>${esc(name)}</td>
+      <td>${data.quantity}</td>
+      <td>RM ${rm(data.total)}</td>
+    </tr>
+  `).join('');
 
-  const title = mode === 'daily'
-    ? 'LAPORAN JUALAN HARIAN'
-    : 'LAPORAN JUALAN BULANAN';
+  $('salesReport').innerHTML = `
+    <div class="summary">
+      <div class="summary-card">
+        <small>Jumlah Jualan</small>
+        <strong>RM ${rm(totalSales)}</strong>
+      </div>
 
-  const period = mode === 'daily' ? selectedDate : selectedMonth;
+      <div class="summary-card">
+        <small>Pending</small>
+        <strong>RM ${rm(pendingSales)}</strong>
+      </div>
+
+      <div class="summary-card">
+        <small>Completed</small>
+        <strong>RM ${rm(completedSales)}</strong>
+      </div>
+
+      <div class="summary-card">
+        <small>Jumlah Unit</small>
+        <strong>${totalUnits}</strong>
+      </div>
+    </div>
+
+    <h4>Jualan Mengikut Staff</h4>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Nama Staff</th>
+            <th>Pesanan</th>
+            <th>Jumlah</th>
+            <th>Pending</th>
+            <th>Completed</th>
+          </tr>
+        </thead>
+        <tbody>${staffRows || '<tr><td colspan="5">Tiada rekod.</td></tr>'}</tbody>
+      </table>
+    </div>
+
+    <h4>Jualan Mengikut Produk</h4>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Produk</th>
+            <th>Jumlah Unit</th>
+            <th>Jumlah Jualan</th>
+          </tr>
+        </thead>
+        <tbody>${productRows || '<tr><td colspan="3">Tiada rekod.</td></tr>'}</tbody>
+      </table>
+    </div>
+
+    <button onclick="window.downloadSalesPDF('${mode}')">
+      Download PDF Laporan
+    </button>
+  `;
 
   window.currentSalesReport = {
-    title,
-    period,
-    orderCount: filtered.length,
-    totalUnits,
+    mode,
+    filtered,
     totalSales,
     pendingSales,
     completedSales,
-    staffRows,
-    productRows
+    totalUnits,
+    staffData,
+    productData
   };
+};
+// ======================================================
+// ORDER MANAGEMENT
+// ======================================================
 
-  const staffHtml = Object.entries(staffData)
-    .sort((a, b) => b[1].sales - a[1].sales)
-    .map(([name, d]) => `
-      <tr>
-        <td>${esc(name)}</td>
-        <td>${d.orders}</td>
-        <td>${d.units}</td>
-        <td>RM ${rm(d.pending)}</td>
-        <td>RM ${rm(d.completed)}</td>
-        <td><strong>RM ${rm(d.sales)}</strong></td>
-      </tr>
+window.filterOrders = function(status) {
+  currentFilter = status;
+
+  const orders = window.allOrders || [];
+
+  const filtered = status === 'All'
+    ? orders
+    : orders.filter(o => o.status === status);
+
+  const container = $('orders');
+
+  if (!container) return;
+
+  if (!filtered.length) {
+    container.innerHTML = '<p>Tiada pesanan dijumpai.</p>';
+    return;
+  }
+
+  container.innerHTML = filtered.map(order => {
+    const orderItems = (window.allOrderItems || [])
+      .filter(i => i.order_id === order.id);
+
+    const itemsHTML = orderItems.map(item => `
+      <div class="order-item">
+        ${esc(item.product_name || item.name || 'Produk')}
+        × ${Number(item.quantity || 0)}
+        — RM ${rm(Number(item.price || 0) * Number(item.quantity || 0))}
+      </div>
     `).join('');
 
-  const productHtml = Object.entries(productData)
-    .sort((a, b) => b[1].units - a[1].units)
-    .map(([name, d]) => `
-      <tr>
-        <td>${esc(name)}</td>
-        <td>${d.units}</td>
-        <td>${d.orderIds.size}</td>
-        <td>RM ${rm(d.sales)}</td>
-      </tr>
-    `).join('');
+    const statusClass = order.status === 'Completed'
+      ? 'completed'
+      : 'pending';
 
-  $('salesReport').innerHTML = `
-    <div class="report-section">
-      <h3>${title}</h3>
-      <p>Tempoh: <strong>${esc(period)}</strong></p>
+    return `
+      <div class="order-card">
+        <div class="order-header">
+          <div>
+            <h4>${esc(order.customer_name || 'Staff')}</h4>
+            <small>${esc(order.customer_phone || '')}</small>
+          </div>
 
-      <div class="summary">
-        <div class="summary-card">
-          <small>Jumlah Pesanan</small>
-          <strong>${filtered.length}</strong>
+          <span class="status ${statusClass}">
+            ${esc(order.status || 'Pending')}
+          </span>
         </div>
-        <div class="summary-card">
-          <small>Jumlah Unit</small>
-          <strong>${totalUnits}</strong>
+
+        <p>
+          <strong>No. Pesanan:</strong>
+          ${esc(order.id)}
+        </p>
+
+        <p>
+          <strong>Tarikh:</strong>
+          ${esc(malaysiaDate(order.created_at))}
+        </p>
+
+        <div class="order-items">
+          ${itemsHTML || '<p>Item pesanan tidak dijumpai.</p>'}
         </div>
-        <div class="summary-card">
-          <small>Jumlah Jualan</small>
-          <strong>RM ${rm(totalSales)}</strong>
+
+        <div class="order-total">
+          Jumlah: RM ${rm(order.total)}
         </div>
-        <div class="summary-card">
-          <small>Pending</small>
-          <strong>RM ${rm(pendingSales)}</strong>
-        </div>
-        <div class="summary-card">
-          <small>Completed</small>
-          <strong>RM ${rm(completedSales)}</strong>
+
+        <div class="admin-tools">
+          ${
+            order.status !== 'Completed'
+              ? `<button onclick="window.updateOrderStatus('${order.id}','Completed')">
+                   Tandakan Completed
+                 </button>`
+              : `<button class="secondary" onclick="window.updateOrderStatus('${order.id}','Pending')">
+                   Tukar kepada Pending
+                 </button>`
+          }
+
+          <button class="secondary" onclick="window.viewOrderDetails('${order.id}')">
+            Lihat Detail
+          </button>
         </div>
       </div>
+    `;
+  }).join('');
+};
 
-      <button onclick="window.downloadSalesPDF()">DOWNLOAD LAPORAN PDF</button>
+// ======================================================
+// UPDATE STATUS PESANAN
+// STATUS YANG DIGUNAKAN: PENDING / COMPLETED
+// ======================================================
 
-      <h3>JUALAN MENGIKUT STAFF</h3>
+window.updateOrderStatus = async function(orderId, newStatus) {
+  if (!['Pending', 'Completed'].includes(newStatus)) {
+    alert('Status tidak sah.');
+    return;
+  }
+
+  const confirmation = confirm(
+    `Adakah anda pasti mahu menukar status pesanan kepada ${newStatus}?`
+  );
+
+  if (!confirmation) return;
+
+  try {
+    const result = await db
+      .from('orders')
+      .update({ status: newStatus })
+      .eq('id', orderId);
+
+    if (result.error) {
+      alert('Gagal mengemaskini status: ' + result.error.message);
+      return;
+    }
+
+    alert('Status pesanan berjaya dikemaskini.');
+
+    await window.adminView();
+
+  } catch (error) {
+    alert('Ralat: ' + error.message);
+  }
+};
+
+// ======================================================
+// VIEW ORDER DETAILS
+// ======================================================
+
+window.viewOrderDetails = function(orderId) {
+  const order = (window.allOrders || [])
+    .find(o => String(o.id) === String(orderId));
+
+  if (!order) {
+    alert('Pesanan tidak dijumpai.');
+    return;
+  }
+
+  const items = (window.allOrderItems || [])
+    .filter(i => String(i.order_id) === String(orderId));
+
+  let message = `
+DETAIL PESANAN KP STORE
+
+Nama Staff: ${order.customer_name || '-'}
+Telefon: ${order.customer_phone || '-'}
+Tarikh: ${malaysiaDate(order.created_at)}
+Status: ${order.status || 'Pending'}
+
+ITEM PESANAN:
+`;
+
+  items.forEach(item => {
+    message += `
+${item.product_name || item.name || 'Produk'}
+Kuantiti: ${item.quantity || 0}
+Harga: RM ${rm(item.price)}
+`;
+  });
+
+  message += `
+JUMLAH: RM ${rm(order.total)}
+`;
+
+  alert(message);
+};
+
+// ======================================================
+// EDIT STOK PRODUK
+// ======================================================
+
+window.stock = async function(productId, currentStock) {
+  const newStock = prompt(
+    'Masukkan stok baharu:',
+    currentStock
+  );
+
+  if (newStock === null) return;
+
+  const stockValue = Number(newStock);
+
+  if (
+    newStock.trim() === '' ||
+    !Number.isFinite(stockValue) ||
+    stockValue < 0
+  ) {
+    alert('Sila masukkan nilai stok yang sah.');
+    return;
+  }
+
+  try {
+    const result = await db
+      .from('products')
+      .update({ stock: stockValue })
+      .eq('id', productId);
+
+    if (result.error) {
+      alert('Gagal kemaskini stok: ' + result.error.message);
+      return;
+    }
+
+    alert('Stok berjaya dikemaskini.');
+
+    await window.adminView();
+
+  } catch (error) {
+    alert('Ralat: ' + error.message);
+  }
+};
+
+// ======================================================
+// DOWNLOAD TEMPLATE IMPORT PRODUK
+// ======================================================
+
+window.downloadProductImportTemplate = function() {
+  const csv = [
+    'name,category,price,stock',
+    '"Contoh Produk","Bahan Masakan",5.50,100',
+    '"Contoh Produk 2","Sos",3.20,50'
+  ].join('\r\n');
+
+  const blob = new Blob(
+    ['\uFEFF' + csv],
+    { type: 'text/csv;charset=utf-8;' }
+  );
+
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'KP_STORE_TEMPLATE_PRODUK.csv';
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  URL.revokeObjectURL(url);
+};
+
+// ======================================================
+// IMPORT PRODUK CSV
+// ======================================================
+
+window.importProductsCSV = async function() {
+  const fileInput = $('productImportFile');
+  const notice = $('productImportNotice');
+
+  if (!fileInput || !fileInput.files.length) {
+    alert('Sila pilih fail CSV.');
+    return;
+  }
+
+  const file = fileInput.files[0];
+
+  if (!file.name.toLowerCase().endsWith('.csv')) {
+    alert('Sila gunakan fail CSV.');
+    return;
+  }
+
+  const textContent = await file.text();
+
+  const rows = textContent
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/)
+    .filter(row => row.trim() !== '');
+
+  if (rows.length < 2) {
+    alert('Fail CSV tiada data produk.');
+    return;
+  }
+
+  const parseCSVLine = function(line) {
+    const result = [];
+    let current = '';
+    let insideQuotes = false;
+
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+
+      if (char === '"') {
+        if (insideQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          insideQuotes = !insideQuotes;
+        }
+      } else if (char === ',' && !insideQuotes) {
+        result.push(current.trim());
+        current = '';
+      } else {
+        current += char;
+      }
+    }
+
+    result.push(current.trim());
+
+    return result;
+  };
+
+  const headers = parseCSVLine(rows[0])
+    .map(h => h.toLowerCase().trim());
+
+  const nameIndex = headers.indexOf('name');
+  const categoryIndex = headers.indexOf('category');
+  const priceIndex = headers.indexOf('price');
+  const stockIndex = headers.indexOf('stock');
+
+  if (
+    nameIndex === -1 ||
+    categoryIndex === -1 ||
+    priceIndex === -1 ||
+    stockIndex === -1
+  ) {
+    alert('CSV mesti mempunyai lajur name, category, price, stock.');
+    return;
+  }
+
+  const products = [];
+
+  for (let i = 1; i < rows.length; i++) {
+    const columns = parseCSVLine(rows[i]);
+
+    const name = columns[nameIndex];
+    const category = columns[categoryIndex];
+    const price = Number(columns[priceIndex]);
+    const stock = Number(columns[stockIndex]);
+
+    if (!name) continue;
+
+    if (
+      !Number.isFinite(price) ||
+      price < 0 ||
+      !Number.isFinite(stock) ||
+      stock < 0
+    ) {
+      alert(`Data tidak sah pada baris ${i + 1}.`);
+      return;
+    }
+
+    products.push({
+      name,
+      category,
+      price,
+      stock
+    });
+  }
+
+  if (!products.length) {
+    alert('Tiada produk untuk diimport.');
+    return;
+  }
+
+  const confirmation = confirm(
+    `Anda akan mengimport ${products.length} produk. Teruskan?`
+  );
+
+  if (!confirmation) return;
+
+  notice.textContent = 'Sedang mengimport produk...';
+
+  try {
+    const result = await db
+      .from('products')
+      .insert(products);
+
+    if (result.error) {
+      notice.textContent = 'Import gagal: ' + result.error.message;
+      alert('Import gagal: ' + result.error.message);
+      return;
+    }
+
+    notice.textContent =
+      `${products.length} produk berjaya diimport.`;
+
+    alert(`${products.length} produk berjaya diimport.`);
+
+    fileInput.value = '';
+
+    await window.adminView();
+
+  } catch (error) {
+    notice.textContent = 'Ralat import: ' + error.message;
+    alert('Ralat: ' + error.message);
+  }
+};
+// ======================================================
+// CATEGORY MANAGEMENT
+// ======================================================
+
+window.loadCategories = async function() {
+  const container = $('categoryList');
+
+  if (!container) return;
+
+  const result = await db
+    .from('categories')
+    .select('*')
+    .order('name');
+
+  if (result.error) {
+    container.innerHTML = `
+      <p class="error">
+        Gagal memuatkan kategori:
+        ${esc(result.error.message)}
+      </p>
+    `;
+    return;
+  }
+
+  const categories = result.data || [];
+
+  if (!categories.length) {
+    container.innerHTML = '<p>Tiada kategori tersedia.</p>';
+    return;
+  }
+
+  container.innerHTML = categories.map(category => `
+    <div class="row">
+      <span>${esc(category.name)}</span>
+
+      <div class="admin-tools">
+        <button
+          class="secondary"
+          onclick="window.editCategory('${category.id}','${esc(category.name)}')">
+          Edit
+        </button>
+
+        <button
+          class="danger"
+          onclick="window.deleteCategory('${category.id}','${esc(category.name)}')">
+          Padam
+        </button>
+      </div>
+    </div>
+  `).join('');
+};
+
+// ======================================================
+// ADD CATEGORY
+// ======================================================
+
+window.addCategory = async function() {
+  const input = $('newCategoryName');
+
+  if (!input) return;
+
+  const name = input.value.trim();
+
+  if (!name) {
+    alert('Sila masukkan nama kategori.');
+    return;
+  }
+
+  const confirmation = confirm(
+    `Tambah kategori "${name}"?`
+  );
+
+  if (!confirmation) return;
+
+  try {
+    const result = await db
+      .from('categories')
+      .insert([{ name }]);
+
+    if (result.error) {
+      alert('Gagal tambah kategori: ' + result.error.message);
+      return;
+    }
+
+    alert('Kategori berjaya ditambah.');
+
+    input.value = '';
+
+    await window.loadCategories();
+
+  } catch (error) {
+    alert('Ralat: ' + error.message);
+  }
+};
+
+// ======================================================
+// EDIT CATEGORY
+// ======================================================
+
+window.editCategory = async function(categoryId, oldName) {
+  const newName = prompt(
+    'Masukkan nama kategori baharu:',
+    oldName
+  );
+
+  if (newName === null) return;
+
+  const cleanName = newName.trim();
+
+  if (!cleanName) {
+    alert('Nama kategori tidak boleh kosong.');
+    return;
+  }
+
+  if (cleanName === oldName) return;
+
+  const confirmation = confirm(
+    `Tukar nama kategori "${oldName}" kepada "${cleanName}"?`
+  );
+
+  if (!confirmation) return;
+
+  try {
+    const result = await db
+      .from('categories')
+      .update({ name: cleanName })
+      .eq('id', categoryId);
+
+    if (result.error) {
+      alert('Gagal mengubah kategori: ' + result.error.message);
+      return;
+    }
+
+    alert(
+      'Kategori dikemaskini. Sila semak produk yang menggunakan kategori lama.'
+    );
+
+    await window.loadCategories();
+
+  } catch (error) {
+    alert('Ralat: ' + error.message);
+  }
+};
+
+// ======================================================
+// DELETE CATEGORY
+// ======================================================
+
+window.deleteCategory = async function(categoryId, categoryName) {
+  const confirmation = confirm(
+    `Adakah anda pasti mahu memadam kategori "${categoryName}"?`
+  );
+
+  if (!confirmation) return;
+
+  try {
+    const result = await db
+      .from('categories')
+      .delete()
+      .eq('id', categoryId);
+
+    if (result.error) {
+      alert('Gagal memadam kategori: ' + result.error.message);
+      return;
+    }
+
+    alert('Kategori berjaya dipadam.');
+
+    await window.loadCategories();
+
+  } catch (error) {
+    alert('Ralat: ' + error.message);
+  }
+};
+
+// ======================================================
+// SALES REPORT PDF
+// ======================================================
+
+window.downloadSalesPDF = function(mode) {
+  const report = window.currentSalesReport;
+
+  if (!report) {
+    alert('Sila paparkan laporan terlebih dahulu.');
+    return;
+  }
+
+  if (typeof window.jspdf === 'undefined') {
+    alert(
+      'Library PDF tidak dijumpai. Pastikan jsPDF dimuatkan dalam HTML Admin.'
+    );
+    return;
+  }
+
+  const { jsPDF } = window.jspdf;
+
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4'
+  });
+
+  const dateLabel = mode === 'daily'
+    ? $('reportDate').value
+    : $('reportMonth').value;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(18);
+
+  doc.text('KP STORE ASMSB', 148, 15, {
+    align: 'center'
+  });
+
+  doc.setFontSize(13);
+
+  doc.text('LAPORAN JUALAN STAFF', 148, 23, {
+    align: 'center'
+  });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+
+  doc.text(
+    `Tempoh Laporan: ${dateLabel}`,
+    14,
+    32
+  );
+
+  doc.text(
+    `Tarikh Cetakan: ${malaysiaDate()}`,
+    14,
+    38
+  );
+
+  doc.text(
+    `Jumlah Jualan: RM ${rm(report.totalSales)}`,
+    14,
+    46
+  );
+
+  doc.text(
+    `Jumlah Pending: RM ${rm(report.pendingSales)}`,
+    14,
+    52
+  );
+
+  doc.text(
+    `Jumlah Completed: RM ${rm(report.completedSales)}`,
+    14,
+    58
+  );
+
+  doc.text(
+    `Jumlah Unit: ${report.totalUnits}`,
+    14,
+    64
+  );
+
+  if (typeof doc.autoTable !== 'function') {
+    alert(
+      'Plugin AutoTable tidak dijumpai. Pastikan jspdf-autotable dimuatkan dalam HTML Admin.'
+    );
+    return;
+  }
+
+  const staffRows = Object.entries(report.staffData).map(
+    ([name, data]) => [
+      name,
+      data.orders,
+      `RM ${rm(data.total)}`,
+      `RM ${rm(data.pending)}`,
+      `RM ${rm(data.completed)}`
+    ]
+  );
+
+  doc.autoTable({
+    startY: 72,
+    head: [[
+      'Nama Staff',
+      'Jumlah Pesanan',
+      'Jumlah Jualan',
+      'Pending',
+      'Completed'
+    ]],
+    body: staffRows,
+    theme: 'grid',
+    styles: {
+      fontSize: 9,
+      cellPadding: 3
+    },
+    headStyles: {
+      fillColor: [181, 18, 27],
+      textColor: 255
+    }
+  });
+
+  const nextY = doc.lastAutoTable
+    ? doc.lastAutoTable.finalY + 10
+    : 100;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+
+  doc.text(
+    'RINGKASAN JUALAN PRODUK',
+    14,
+    nextY
+  );
+
+  const productRows = Object.entries(report.productData).map(
+    ([name, data]) => [
+      name,
+      data.quantity,
+      `RM ${rm(data.total)}`
+    ]
+  );
+
+  doc.autoTable({
+    startY: nextY + 5,
+    head: [[
+      'Nama Produk',
+      'Jumlah Unit',
+      'Jumlah Jualan'
+    ]],
+    body: productRows,
+    theme: 'grid',
+    styles: {
+      fontSize: 9,
+      cellPadding: 3
+    },
+    headStyles: {
+      fillColor: [181, 18, 27],
+      textColor: 255
+    }
+  });
+
+  const filename = mode === 'daily'
+    ? `KP_STORE_LAPORAN_HARIAN_${dateLabel}.pdf`
+    : `KP_STORE_LAPORAN_BULANAN_${dateLabel}.pdf`;
+
+  doc.save(filename);
+};
+// ======================================================
+// STAFF MANAGEMENT
+// ======================================================
+
+window.renderStaffManagement = async function() {
+  const container = $('staffManagement');
+
+  if (!container) return;
+
+  container.innerHTML = `
+    <div class="product">
+      <p>Sedang memuatkan senarai staff...</p>
+    </div>
+  `;
+
+  try {
+    const { data: sessionData, error: sessionError } =
+      await db.auth.getSession();
+
+    if (sessionError || !sessionData.session) {
+      container.innerHTML = `
+        <p class="error">
+          Sesi Admin tamat. Sila login semula.
+        </p>
+      `;
+      return;
+    }
+
+    const result = await db.functions.invoke(
+      'kp-admin-reset-password',
+      {
+        body: {
+          action: 'list_users'
+        }
+      }
+    );
+
+    if (result.error) {
+      container.innerHTML = `
+        <div class="error">
+          Gagal memuatkan staff.<br>
+          ${esc(result.error.message)}
+        </div>
+      `;
+      return;
+    }
+
+    const response = result.data;
+
+    if (!response || response.error) {
+      container.innerHTML = `
+        <div class="error">
+          ${esc(response?.error || 'Respons server tidak sah.')}
+        </div>
+      `;
+      return;
+    }
+
+    const users = response.users || [];
+
+    if (!users.length) {
+      container.innerHTML = `
+        <p>Tiada akaun staff dijumpai.</p>
+      `;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="admin-tools">
+        <input
+          type="text"
+          id="staffSearch"
+          placeholder="Cari nama atau email staff..."
+          oninput="window.searchStaff()"
+        >
+      </div>
 
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>Nama Staff</th>
-              <th>Pesanan</th>
-              <th>Unit</th>
-              <th>Pending (RM)</th>
-              <th>Completed (RM)</th>
-              <th>Jumlah Jualan (RM)</th>
+              <th>Email</th>
+              <th>Status Akaun</th>
+              <th>Tindakan</th>
             </tr>
           </thead>
-          <tbody>
-            ${staffHtml || '<tr><td colspan="6">Tiada jualan bagi tempoh ini.</td></tr>'}
+
+          <tbody id="staffTableBody">
+            ${users.map(user => `
+              <tr class="staff-row">
+                <td>${esc(user.name || user.full_name || '-')}</td>
+
+                <td>${esc(user.email || '-')}</td>
+
+                <td>
+                  ${
+                    user.confirmed_at || user.email_confirmed_at
+                      ? '<span class="status completed">Aktif</span>'
+                      : '<span class="status pending">Belum Disahkan</span>'
+                  }
+                </td>
+
+                <td>
+                  <button
+                    onclick="window.resetStaffPassword('${esc(user.id)}','${esc(user.email || '')}')">
+                    Reset Password
+                  </button>
+                </td>
+              </tr>
+            `).join('')}
           </tbody>
         </table>
       </div>
 
-      <h3>LAPORAN PRODUK DIJUAL</h3>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Nama Produk</th>
-              <th>Unit Terjual</th>
-              <th>Bilangan Order</th>
-              <th>Jumlah Jualan (RM)</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${productHtml || '<tr><td colspan="4">Tiada produk terjual.</td></tr>'}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-};
-
-// ======================================================
-// DOWNLOAD PDF
-// ======================================================
-
-window.downloadSalesPDF = function() {
-  const report = window.currentSalesReport;
-
-  if (!report) {
-    alert('Sila jana laporan dahulu.');
-    return;
-  }
-
-  if (!window.jspdf?.jsPDF) {
-    alert('Library jsPDF belum dimuatkan. Sila semak admin.html.');
-    return;
-  }
-
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF('p', 'mm', 'a4');
-
-  doc.setFontSize(18);
-  doc.text('KP STORE ASMSB', 14, 15);
-
-  doc.setFontSize(14);
-  doc.text(report.title, 14, 24);
-
-  doc.setFontSize(10);
-  doc.text('Tempoh: ' + report.period, 14, 31);
-  doc.text('Jumlah Pesanan: ' + report.orderCount, 14, 37);
-  doc.text('Jumlah Unit Terjual: ' + report.totalUnits, 14, 43);
-  doc.text('Jumlah Jualan: RM ' + rm(report.totalSales), 14, 49);
-  doc.text('Pending: RM ' + rm(report.pendingSales), 14, 55);
-  doc.text('Completed: RM ' + rm(report.completedSales), 14, 61);
-
-  if (typeof doc.autoTable !== 'function') {
-    alert('Plugin AutoTable belum dimuatkan. Sila semak admin.html.');
-    return;
-  }
-
-  doc.autoTable({
-    startY: 68,
-    head: [[
-      'Nama Staff', 'Pesanan', 'Unit',
-      'Pending (RM)', 'Completed (RM)', 'Jumlah (RM)'
-    ]],
-    body: report.staffRows,
-    theme: 'grid',
-    styles: { fontSize: 8, cellPadding: 2 },
-    headStyles: { fillColor: [150, 30, 30] }
-  });
-
-  let y = doc.lastAutoTable.finalY + 10;
-
-  if (y > 250) {
-    doc.addPage();
-    y = 15;
-  }
-
-  doc.setFontSize(13);
-  doc.text('LAPORAN PRODUK DIJUAL', 14, y);
-
-  doc.autoTable({
-    startY: y + 5,
-    head: [[
-      'Nama Produk', 'Unit Terjual',
-      'Bilangan Order', 'Nilai Jualan (RM)'
-    ]],
-    body: report.productRows,
-    theme: 'grid',
-    styles: { fontSize: 9, cellPadding: 2 },
-    headStyles: { fillColor: [150, 30, 30] }
-  });
-
-  const pageCount = doc.internal.getNumberOfPages();
-
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i);
-    doc.setFontSize(8);
-    doc.text(
-      'KP STORE ASMSB | Halaman ' + i + ' / ' + pageCount,
-      14,
-      290
-    );
-  }
-
-  const safePeriod = report.period.replace(/[^0-9-]/g, '_');
-  doc.save('KP_STORE_Laporan_' + safePeriod + '.pdf');
-};
-
-// ======================================================
-// FILTER ORDER MANAGEMENT
-// ======================================================
-
-window.filterOrders = function(status) {
-  currentFilter = status;
-
-  const container = $('orders');
-  if (!container) return;
-
-  let list = window.allOrders || [];
-
-  if (status !== 'All') {
-    list = list.filter(x => x.status === status);
-  }
-
-  container.innerHTML = list.map(x => {
-    const orderItems = (window.allOrderItems || [])
-      .filter(i => i.order_id === x.id);
-
-    const date = new Date(x.created_at).toLocaleString('ms-MY', {
-      timeZone: 'Asia/Kuala_Lumpur'
-    });
-
-    return `
-      <article class="product">
-        <h3>Order ${esc(x.order_number || x.id)}</h3>
-
-        <p><strong>Nama:</strong> ${esc(x.customer_name)}</p>
-        <p><strong>Telefon:</strong> ${esc(x.customer_phone)}</p>
-        <p><strong>Tarikh:</strong> ${esc(date)}</p>
-
-        <hr>
-
-        <strong>ITEM PESANAN</strong>
-
-        ${
-          orderItems.map(i => `
-            <div class="row">
-              <span>${esc(i.product_name)} × ${i.quantity}</span>
-              <strong>RM ${rm(i.line_total)}</strong>
-            </div>
-          `).join('') || '<p>Item tidak tersedia.</p>'
-        }
-
-        <hr>
-
-        <h3>Jumlah RM ${rm(x.total)}</h3>
-        <p>Status: <strong>${esc(x.status)}</strong></p>
-
-        ${
-          x.status === 'Pending'
-            ? `<button onclick="window.complete('${x.id}')">Tandakan Completed</button>`
-            : '<span>Pesanan Selesai</span>'
-        }
-      </article>
+      <p>
+        Jumlah akaun staff:
+        <strong>${users.length}</strong>
+      </p>
     `;
-  }).join('') || 'Tiada pesanan untuk status ini.';
-};
 
-// ======================================================
-// STATUS PESANAN
-// ======================================================
-
-window.complete = async function(id) {
-  if (!confirm('Tukar status pesanan kepada Completed?')) return;
-
-  const r = await db
-    .from('orders')
-    .update({ status: 'Completed' })
-    .eq('id', id);
-
-  if (r.error) {
-    alert('Gagal kemas kini: ' + r.error.message);
-    return;
-  }
-
-  alert('Status pesanan berjaya dikemaskini.');
-  await adminView();
-};
-
-// ======================================================
-// EDIT STOK
-// ======================================================
-
-window.stock = async function(id, n) {
-  const v = prompt('Stok baru', n);
-
-  if (v === null || !Number.isInteger(+v) || +v < 0) return;
-
-  const r = await db
-    .from('products')
-    .update({ stock: +v })
-    .eq('id', id);
-
-  if (r.error) {
-    alert('Ralat stok: ' + r.error.message);
-  } else {
-    await adminView();
+  } catch (error) {
+    container.innerHTML = `
+      <div class="error">
+        Ralat Staff Management: ${esc(error.message)}
+      </div>
+    `;
   }
 };
 
 // ======================================================
-// URUS KATEGORI PRODUK
-// Data kategori disimpan dalam jadual Supabase "categories".
-// products.category kekal sebagai ruangan kategori Staff.
+// STAFF SEARCH
 // ======================================================
 
-window.loadCategories = async function() {
-  const box = $('categoryList');
-  if (!box) return;
+window.searchStaff = function() {
+  const input = $('staffSearch');
+  const rows = document.querySelectorAll('.staff-row');
 
-  const [catsResult, productsResult] = await Promise.all([
-    db.from('categories').select('*').order('name'),
-    db.from('products').select('id,name,category').order('name')
-  ]);
+  if (!input) return;
 
-  if (catsResult.error) {
-    box.innerHTML = `<div class="error">Ralat kategori: ${esc(catsResult.error.message)}<br>
-      Pastikan SQL setup kategori telah dijalankan.</div>`;
-    return;
-  }
-  if (productsResult.error) {
-    box.innerHTML = `<div class="error">Ralat produk: ${esc(productsResult.error.message)}</div>`;
-    return;
-  }
+  const searchText = input.value.toLowerCase().trim();
 
-  const categories = catsResult.data || [];
-  const products = productsResult.data || [];
+  rows.forEach(row => {
+    const text = row.textContent.toLowerCase();
 
-  box.innerHTML = categories.map(cat => {
-    const count = products.filter(p => p.category === cat.name).length;
-    const options = `<option value="">-- Tiada kategori --</option>` +
-      categories.map(c => `<option value="${esc(c.name)}" ${pCategorySelected(c.name, products, cat.id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
-    return `
-      <article class="product">
-        <div class="row">
-          <span><strong>${esc(cat.name)}</strong> <small>(${count} produk)</small></span>
-          <div class="admin-tools">
-            <button class="secondary" onclick="window.editCategory('${cat.id}','${esc(cat.name).replace(/'/g, '&#39;')}')">Edit Nama</button>
-            <button onclick="window.deleteCategory('${cat.id}','${esc(cat.name).replace(/'/g, '&#39;')}')">Padam</button>
-          </div>
-        </div>
-        <div class="row">
-          <label for="assign-${cat.id}">Tetapkan kategori kepada produk:</label>
-          <select id="assign-${cat.id}" onchange="window.assignProductCategory(this.value,'${cat.id}')" style="min-width:220px">
-            <option value="">Pilih produk</option>
-            ${products.map(p => `<option value="${p.id}">${esc(p.name)}${p.category ? ' — ' + esc(p.category) : ''}</option>`).join('')}
-          </select>
-        </div>
-      </article>`;
-  }).join('') || '<p>Belum ada kategori. Tambah kategori baharu di atas.</p>';
-
-  // Also provide a straightforward product-to-category assignment list
-  box.innerHTML += `
-    <div class="report-section">
-      <h4>TETAPKAN KATEGORI PRODUK</h4>
-      ${products.map(p => `
-        <div class="row">
-          <span>${esc(p.name)}</span>
-          <select onchange="window.setProductCategory('${p.id}',this.value)" style="min-width:190px">
-            <option value="">-- Tiada kategori --</option>
-            ${categories.map(c => `<option value="${esc(c.name)}" ${p.category === c.name ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
-          </select>
-        </div>
-      `).join('') || '<p>Tiada produk.</p>'}
-    </div>`;
+    row.style.display = text.includes(searchText)
+      ? ''
+      : 'none';
+  });
 };
-
-// Helper left intentionally simple; category display assignment uses the full product dropdown below.
-function pCategorySelected(categoryName, products, categoryId) {
-  return false;
-}
-
-window.addCategory = async function() {
-  const input = $('newCategoryName');
-  const name = (input?.value || '').trim();
-  if (!name) {
-    alert('Sila masukkan nama kategori.');
-    return;
-  }
-
-  const result = await db.from('categories').insert({ name });
-  if (result.error) {
-    alert('Kategori gagal ditambah: ' + result.error.message);
-    return;
-  }
-
-  input.value = '';
-  alert('Kategori berjaya ditambah.');
-  await window.loadCategories();
-};
-
-window.editCategory = async function(id, oldName) {
-  const name = prompt('Nama kategori baharu:', oldName);
-  if (name === null) return;
-  const newName = name.trim();
-  if (!newName) {
-    alert('Nama kategori tidak boleh kosong.');
-    return;
-  }
-  if (newName === oldName) return;
-
-  // Update category table, then synchronize products.category so Staff filter follows.
-  const catResult = await db.from('categories').update({ name: newName }).eq('id', id);
-  if (catResult.error) {
-    alert('Kategori gagal dikemaskini: ' + catResult.error.message);
-    return;
-  }
-
-  const productResult = await db.from('products').update({ category: newName }).eq('category', oldName);
-  if (productResult.error) {
-    alert('Nama kategori dikemas kini tetapi produk gagal diselaraskan: ' + productResult.error.message);
-    return;
-  }
-
-  alert('Nama kategori dan kategori produk berjaya dikemaskini.');
-  await window.loadCategories();
-  await adminView();
-};
-
-window.deleteCategory = async function(id, name) {
-  if (!confirm(`Padam kategori "${name}"? Produk dalam kategori ini akan ditetapkan kepada tiada kategori.`)) return;
-
-  const productResult = await db.from('products').update({ category: null }).eq('category', name);
-  if (productResult.error) {
-    alert('Gagal kosongkan kategori pada produk: ' + productResult.error.message);
-    return;
-  }
-
-  const catResult = await db.from('categories').delete().eq('id', id);
-  if (catResult.error) {
-    alert('Produk sudah dikosongkan kategorinya tetapi kategori gagal dipadam: ' + catResult.error.message);
-    return;
-  }
-
-  alert('Kategori berjaya dipadam.');
-  await window.loadCategories();
-  await adminView();
-};
-
-window.setProductCategory = async function(productId, categoryName) {
-  const value = categoryName || null;
-  const result = await db.from('products').update({ category: value }).eq('id', productId);
-  if (result.error) {
-    alert('Gagal menetapkan kategori produk: ' + result.error.message);
-    return;
-  }
-  alert('Kategori produk berjaya ditetapkan.');
-  await window.loadCategories();
-};
-
-window.assignProductCategory = async function(productId, categoryId) {
-  // Optional category-to-product selector on each category card.
-  if (!productId) return;
-  const cats = await db.from('categories').select('name').eq('id', categoryId).single();
-  if (cats.error) {
-    alert('Gagal mendapatkan kategori: ' + cats.error.message);
-    return;
-  }
-  await window.setProductCategory(productId, cats.data.name);
-};
-
 
 // ======================================================
-// UPLOAD / REMOVE GAMBAR PRODUK (SUPABASE STORAGE)
-// Bucket awam yang digunakan: product-images
-// Ruangan products.image_url menyimpan URL gambar.
+// RESET STAFF PASSWORD
 // ======================================================
 
-window.uploadProductImage = async function(productId, input) {
-  const file = input?.files?.[0];
-  if (!file) return;
-
-  if (!file.type || !file.type.startsWith('image/')) {
-    alert('Sila pilih fail gambar sahaja.');
-    input.value = '';
-    return;
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    alert('Saiz gambar maksimum ialah 5MB.');
-    input.value = '';
+window.resetStaffPassword = async function(userId, email) {
+  if (!userId || !email) {
+    alert('Maklumat staff tidak lengkap.');
     return;
   }
 
-  input.disabled = true;
+  const newPassword = prompt(
+    `RESET PASSWORD STAFF\n\nEmail: ${email}\n\nMasukkan kata laluan baharu (minimum 6 aksara):`
+  );
+
+  if (newPassword === null) return;
+
+  if (newPassword.length < 6) {
+    alert('Kata laluan minimum 6 aksara.');
+    return;
+  }
+
+  const confirmPassword = prompt(
+    'Masukkan semula kata laluan baharu untuk pengesahan:'
+  );
+
+  if (confirmPassword === null) return;
+
+  if (newPassword !== confirmPassword) {
+    alert('Kata laluan tidak sama. Sila cuba semula.');
+    return;
+  }
+
+  const confirmation = confirm(
+    `Adakah anda pasti mahu reset password untuk ${email}?`
+  );
+
+  if (!confirmation) return;
+
   try {
-    const extFromName = file.name.split('.').pop()?.toLowerCase();
-    const ext = ['jpg','jpeg','png','webp','gif'].includes(extFromName) ? extFromName : 'jpg';
-    const filePath = `${productId}/${Date.now()}.${ext}`;
+    const result = await db.functions.invoke(
+      'kp-admin-reset-password',
+      {
+        body: {
+          action: 'reset_password',
+          user_id: userId,
+          new_password: newPassword
+        }
+      }
+    );
 
-    const uploadResult = await db.storage
-      .from('product-images')
-      .upload(filePath, file, { upsert: true, contentType: file.type });
-
-    if (uploadResult.error) {
-      throw new Error('Upload Storage gagal: ' + uploadResult.error.message + '. Semak bucket product-images dan polisi Storage.');
+    if (result.error) {
+      alert(
+        'Reset password gagal: ' +
+        result.error.message
+      );
+      return;
     }
 
-    const publicResult = db.storage.from('product-images').getPublicUrl(filePath);
-    const imageUrl = publicResult?.data?.publicUrl;
-    if (!imageUrl) throw new Error('URL gambar tidak dapat diperoleh. Pastikan bucket ialah Public.');
-
-    const updateResult = await db.from('products').update({ image_url: imageUrl }).eq('id', productId);
-    if (updateResult.error) {
-      throw new Error('Gambar sudah diupload tetapi ruangan image_url gagal disimpan: ' + updateResult.error.message + '. Jalankan SQL tambah image_url.');
+    if (result.data?.error) {
+      alert(
+        'Reset password gagal: ' +
+        result.data.error
+      );
+      return;
     }
 
-    alert('Gambar produk berjaya dimuat naik.');
-    await adminView();
-  } catch (e) {
-    alert('Upload gambar gagal: ' + e.message);
-  } finally {
-    input.disabled = false;
-    input.value = '';
+    alert(
+      `Password staff ${email} berjaya direset.`
+    );
+
+  } catch (error) {
+    alert('Ralat reset password: ' + error.message);
   }
 };
-
-window.removeProductImage = async function(productId) {
-  if (!confirm('Buang pautan gambar produk ini?')) return;
-  const result = await db.from('products').update({ image_url: null }).eq('id', productId);
-  if (result.error) {
-    alert('Gagal buang gambar: ' + result.error.message);
-    return;
-  }
-  alert('Gambar produk dibuang daripada paparan.');
-  await adminView();
-};
-
 // ======================================================
-// IMPORT PRODUK SECARA PUKAL DARI CSV
-// Format header: name, category, price, stock
-// Produk sedia ada dikemas kini berdasarkan nama; produk baharu ditambah.
+// INITIALIZATION
 // ======================================================
 
-window.downloadProductImportTemplate = function() {
-  const csv = 'name,category,price,stock\n"Contoh Produk","Kategori Contoh",12.50,100\n';
-  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'KP_STORE_Template_Import_Produk.csv';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
+document.addEventListener('DOMContentLoaded', async function() {
+  try {
+    const { data, error } = await db.auth.getSession();
 
-function parseProductCSV(text) {
-  const rows = [];
-  let row = [], field = '', quoted = false;
-  text = String(text || '').replace(/^\uFEFF/, '');
+    if (error) {
+      console.error('Session error:', error.message);
+      return;
+    }
 
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i], next = text[i + 1];
-    if (ch === '"' && quoted && next === '"') {
-      field += '"'; i++;
-    } else if (ch === '"') {
-      quoted = !quoted;
-    } else if ((ch === ',' || ch === ';' || ch === '\t') && !quoted) {
-      row.push(field.trim()); field = '';
-    } else if ((ch === '\n' || ch === '\r') && !quoted) {
-      if (ch === '\r' && next === '\n') i++;
-      row.push(field.trim());
-      if (row.some(v => v !== '')) rows.push(row);
-      row = []; field = '';
+    const session = data?.session;
+
+    if (session) {
+      $('loginPanel').classList.add('hidden');
+      await window.adminView();
     } else {
-      field += ch;
+      $('loginPanel').classList.remove('hidden');
+    }
+
+  } catch (error) {
+    console.error('Initialization error:', error.message);
+  }
+});
+
+// ======================================================
+// AUTH STATE CHANGE
+// ======================================================
+
+db.auth.onAuthStateChange(async function(event, session) {
+  if (event === 'SIGNED_OUT') {
+    if ($('admin')) {
+      $('admin').innerHTML = '';
+    }
+
+    if ($('loginPanel')) {
+      $('loginPanel').classList.remove('hidden');
     }
   }
-  row.push(field.trim());
-  if (row.some(v => v !== '')) rows.push(row);
-  if (quoted) throw new Error('Format CSV tidak sah: tanda petik tidak ditutup.');
-  return rows;
-}
+});
 
-window.importProductsCSV = async function() {
-  const fileInput = $('productImportFile');
-  const notice = $('productImportNotice');
-  const file = fileInput?.files?.[0];
-  if (!file) {
-    alert('Sila pilih fail CSV untuk diimport.');
-    return;
-  }
+// ======================================================
+// GLOBAL ERROR HANDLER
+// ======================================================
 
-  const button = [...document.querySelectorAll('#admin button')]
-    .find(b => b.textContent.trim() === 'Import Produk');
-  if (button) { button.disabled = true; button.textContent = 'Sedang Import...'; }
-  if (notice) notice.textContent = 'Membaca fail dan menyemak produk...';
+window.addEventListener('error', function(event) {
+  console.error(
+    'KP STORE Admin JavaScript Error:',
+    event.message
+  );
+});
 
-  try {
-    const rows = parseProductCSV(await file.text());
-    if (rows.length < 2) throw new Error('Fail CSV kosong atau tiada baris produk.');
-
-    const headers = rows[0].map(h => h.toLowerCase().trim().replace(/\s+/g, '_'));
-    const findCol = (...names) => names.map(n => headers.indexOf(n)).find(i => i >= 0);
-    const nameIdx = findCol('name', 'nama', 'product_name', 'nama_produk');
-    const categoryIdx = findCol('category', 'kategori', 'product_category');
-    const priceIdx = findCol('price', 'harga');
-    const stockIdx = findCol('stock', 'stok', 'quantity', 'kuantiti');
-
-    if ([nameIdx, priceIdx, stockIdx].some(i => i === undefined)) {
-      throw new Error('Header wajib: name, price, stock. Category adalah pilihan.');
-    }
-
-    const parsed = rows.slice(1).map((r, index) => {
-      const name = String(r[nameIdx] || '').trim();
-      const category = categoryIdx === undefined ? '' : String(r[categoryIdx] || '').trim();
-      const priceRaw = String(r[priceIdx] || '').replace(/RM\s?/gi, '').replace(/,/g, '').trim();
-      const stockRaw = String(r[stockIdx] || '').replace(/,/g, '').trim();
-      const price = Number(priceRaw), stock = Number(stockRaw);
-      if (!name) throw new Error(`Baris ${index + 2}: Nama produk kosong.`);
-      if (!priceRaw || !Number.isFinite(price) || price < 0) {
-        throw new Error(`Baris ${index + 2}: Harga tidak sah.`);
-      }
-      if (!stockRaw || !Number.isInteger(stock) || stock < 0) {
-        throw new Error(`Baris ${index + 2}: Stok mesti nombor bulat >= 0.`);
-      }
-      return { name, category: category || null, price, stock };
-    });
-
-    // Prevent a duplicate product name in the CSV from creating duplicate records.
-    const csvNames = new Set();
-    for (const product of parsed) {
-      const key = product.name.toLocaleLowerCase();
-      if (csvNames.has(key)) throw new Error(`Nama produk berulang dalam CSV: ${product.name}`);
-      csvNames.add(key);
-    }
-
-    const existingResult = await db.from('products').select('id,name');
-    if (existingResult.error) {
-      throw new Error('Gagal menyemak produk sedia ada: ' + existingResult.error.message);
-    }
-
-    const existingByName = new Map((existingResult.data || []).map(p => [
-      String(p.name || '').trim().toLocaleLowerCase(), p
-    ]));
-    let added = 0, updated = 0;
-    const failed = [];
-
-    for (const product of parsed) {
-      const key = product.name.toLocaleLowerCase();
-      const old = existingByName.get(key);
-      let result;
-
-      if (old) {
-        // Do not modify is_active for existing products; retain their current active state.
-        result = await db.from('products').update({
-          category: product.category,
-          price: product.price,
-          stock: product.stock
-        }).eq('id', old.id);
-      } else {
-        result = await db.from('products').insert({
-          ...product,
-          is_active: true
-        }).select('id,name').single();
-      }
-
-      if (result.error) {
-        failed.push(`${product.name}: ${result.error.message}`);
-      } else if (old) {
-        updated++;
-      } else {
-        added++;
-        if (result.data?.id) existingByName.set(key, result.data);
-      }
-    }
-
-    const summary = `Import selesai. Produk baharu: ${added}. Produk dikemas kini: ${updated}. Gagal: ${failed.length}.`;
-    if (notice) {
-      notice.innerHTML = `<p><strong>${esc(summary)}</strong></p>` +
-        (failed.length ? `<details><summary>Senarai ralat</summary><ul>${failed.map(e => `<li>${esc(e)}</li>`).join('')}</ul></details>` : '');
-    }
-    alert(summary);
-    await adminView();
-  } catch (e) {
-    if (notice) notice.textContent = 'Import gagal: ' + e.message;
-    alert('Import gagal: ' + e.message);
-  } finally {
-    if (button) { button.disabled = false; button.textContent = 'Import Produk'; }
-  }
-};
+// ======================================================
+// END OF KP STORE ASMSB ADMIN.JS
+// ======================================================
