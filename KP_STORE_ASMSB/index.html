@@ -8,9 +8,7 @@
 <title>KP STORE ASMSB - Staff</title>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -23,7 +21,6 @@ body {
   background-attachment: fixed;
 }
 
-/* HEADER BANNER ADABI */
 header {
   width: 100%;
   padding: 0;
@@ -41,7 +38,6 @@ header {
   object-position: center;
 }
 
-/* NOTIS LUPA PASSWORD */
 .forgot-password-notice {
   text-align: center;
   font-size: 13px;
@@ -51,7 +47,6 @@ header {
   user-select: none;
 }
 
-/* CONTAINER */
 .container {
   width: 100%;
   max-width: 1100px;
@@ -77,13 +72,9 @@ h2 {
   color: #b5121b;
 }
 
-h3 {
-  margin-top: 0;
-}
+h3 { margin-top: 0; }
 
-input,
-select,
-button {
+input, select, button {
   width: 100%;
   padding: 12px;
   margin: 7px 0;
@@ -91,8 +82,7 @@ button {
   font-size: 15px;
 }
 
-input,
-select {
+input, select {
   border: 1px solid #d4d8de;
   background: white;
 }
@@ -105,18 +95,14 @@ button {
   cursor: pointer;
 }
 
-button:hover {
-  opacity: .9;
-}
+button:hover { opacity: .9; }
 
 button:disabled {
   background: #999;
   cursor: not-allowed;
 }
 
-.secondary-btn {
-  background: #555;
-}
+.secondary-btn { background: #555; }
 
 .link-btn {
   background: transparent;
@@ -216,9 +202,7 @@ button:disabled {
   margin: 7px 0;
 }
 
-.product-card button {
-  margin-top: 8px;
-}
+.product-card button { margin-top: 8px; }
 
 .cart-row {
   display: grid;
@@ -234,9 +218,7 @@ button:disabled {
   text-align: center;
 }
 
-.cart-row button {
-  margin: 0;
-}
+.cart-row button { margin: 0; }
 
 .cart-total {
   font-size: 23px;
@@ -265,11 +247,66 @@ button:disabled {
   margin-bottom: 15px;
 }
 
-#cartPage {
-  display: none;
+#cartPage { display: none; }
+
+.payment-option {
+  border: 1px solid #ddd;
+  padding: 14px;
+  border-radius: 10px;
+  margin: 10px 0;
+  background: #fff;
 }
 
-/* RESPONSIVE */
+.payment-option label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.payment-option input[type="radio"] {
+  width: auto;
+  margin: 0;
+}
+
+#qrPaymentSection {
+  display: none;
+  border: 1px solid #e4c3c3;
+  background: #fffafa;
+  border-radius: 12px;
+  padding: 15px;
+  margin-top: 15px;
+}
+
+.qr-image {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  margin: 15px auto;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+}
+
+.payment-instructions {
+  background: #fff5e6;
+  padding: 12px;
+  border-radius: 8px;
+  color: #8a4b00;
+  line-height: 1.6;
+}
+
+.file-label {
+  display: block;
+  font-weight: bold;
+  margin-top: 15px;
+}
+
+#paymentSlip {
+  margin-top: 8px;
+  background: #fff;
+}
+
 @media (max-width: 650px) {
   .header-banner {
     width: 100%;
@@ -277,36 +314,23 @@ button:disabled {
     max-height: none;
   }
 
-  .toolbar {
-    grid-template-columns: 1fr;
-  }
+  .toolbar { grid-template-columns: 1fr; }
 
-  .toolbar button {
-    width: 100%;
-  }
+  .toolbar button { width: 100%; }
 
-  .cart-row {
-    grid-template-columns: 1fr 80px;
-  }
+  .cart-row { grid-template-columns: 1fr 80px; }
 
-  .cart-row button {
-    width: 100%;
-  }
+  .cart-row button { width: 100%; }
 
-  .cart-total {
-    text-align: left;
-  }
+  .cart-total { text-align: left; }
 
-  .container {
-    margin-top: 15px;
-  }
+  .container { margin-top: 15px; }
 }
 </style>
 </head>
 
 <body>
 
-<!-- HEADER ADABI -->
 <header>
   <img
     src="kp-store-banner.png"
@@ -317,28 +341,18 @@ button:disabled {
 
 <div class="container">
 
-  <!-- AUTH SECTION -->
   <section id="authSection">
 
-    <!-- LOGIN -->
     <div class="card auth-card" id="loginForm">
-
       <h2>Staff Login</h2>
       <p>Sila log masuk untuk membeli produk.</p>
 
-      <input
-        type="email"
-        id="loginEmail"
-        placeholder="Email"
-        autocomplete="email"
-      >
+      <input type="email" id="loginEmail"
+             placeholder="Email" autocomplete="email">
 
-      <input
-        type="password"
-        id="loginPassword"
-        placeholder="Kata Laluan"
-        autocomplete="current-password"
-      >
+      <input type="password" id="loginPassword"
+             placeholder="Kata Laluan"
+             autocomplete="current-password">
 
       <button id="loginBtn">LOG MASUK</button>
 
@@ -346,68 +360,40 @@ button:disabled {
         Terlupa kata laluan? Hubungi Admin untuk reset..
       </p>
 
-      <button
-        type="button"
-        class="secondary-btn"
-        id="showRegister"
-      >
+      <button type="button" class="secondary-btn"
+              id="showRegister">
         DAFTAR AKAUN STAFF
       </button>
 
       <div id="loginMessage" class="message"></div>
     </div>
 
-    <!-- REGISTER -->
-    <div
-      class="card auth-card"
-      id="registerForm"
-      style="display:none"
-    >
+    <div class="card auth-card" id="registerForm"
+         style="display:none">
 
       <h2>Daftar Akaun Staff</h2>
 
-      <input
-        type="text"
-        id="registerName"
-        placeholder="Nama Staff"
-        autocomplete="name"
-      >
+      <input type="text" id="registerName"
+             placeholder="Nama Staff" autocomplete="name">
 
-      <input
-        type="email"
-        id="registerEmail"
-        placeholder="Email"
-        autocomplete="email"
-      >
+      <input type="email" id="registerEmail"
+             placeholder="Email" autocomplete="email">
 
-      <input
-        type="tel"
-        id="registerPhone"
-        placeholder="No. Telefon"
-        autocomplete="tel"
-      >
+      <input type="tel" id="registerPhone"
+             placeholder="No. Telefon" autocomplete="tel">
 
-      <input
-        type="password"
-        id="registerPassword"
-        placeholder="Kata Laluan"
-        autocomplete="new-password"
-      >
+      <input type="password" id="registerPassword"
+             placeholder="Kata Laluan"
+             autocomplete="new-password">
 
-      <input
-        type="password"
-        id="registerConfirmPassword"
-        placeholder="Sahkan Kata Laluan"
-        autocomplete="new-password"
-      >
+      <input type="password" id="registerConfirmPassword"
+             placeholder="Sahkan Kata Laluan"
+             autocomplete="new-password">
 
       <button id="registerBtn">DAFTAR</button>
 
-      <button
-        type="button"
-        class="secondary-btn"
-        id="showLogin"
-      >
+      <button type="button" class="secondary-btn"
+              id="showLogin">
         KEMBALI KE LOGIN
       </button>
 
@@ -416,32 +402,23 @@ button:disabled {
 
   </section>
 
-  <!-- STORE SECTION -->
   <section id="storeSection" style="display:none">
 
     <div class="card user-bar">
-
       <div>
         <h3 id="staffName">Staff</h3>
         <div id="staffEmail"></div>
       </div>
-
       <button id="logoutBtn">LOG KELUAR</button>
-
     </div>
 
-    <!-- STORE PAGE -->
     <div id="storePage">
 
       <div class="card">
-
         <div class="toolbar">
 
-          <input
-            type="text"
-            id="searchProduct"
-            placeholder="Cari nama produk..."
-          >
+          <input type="text" id="searchProduct"
+                 placeholder="Cari nama produk...">
 
           <select id="categoryFilter">
             <option value="">Semua Kategori</option>
@@ -452,7 +429,6 @@ button:disabled {
           </button>
 
         </div>
-
       </div>
 
       <div class="notice">
@@ -465,18 +441,14 @@ button:disabled {
 
     </div>
 
-    <!-- CART PAGE -->
     <div id="cartPage">
 
       <div class="card">
 
         <h2>Shopping Cart</h2>
 
-        <button
-          type="button"
-          class="secondary-btn"
-          id="closeCartBtn"
-        >
+        <button type="button" class="secondary-btn"
+                id="closeCartBtn">
           KEMBALI KE STORE
         </button>
 
@@ -492,17 +464,69 @@ button:disabled {
 
         <h2>Checkout</h2>
 
-        <input
-          type="text"
-          id="checkoutName"
-          placeholder="Nama Staff"
-        >
+        <input type="text" id="checkoutName"
+               placeholder="Nama Staff">
 
-        <input
-          type="tel"
-          id="checkoutPhone"
-          placeholder="No. Telefon"
-        >
+        <input type="tel" id="checkoutPhone"
+               placeholder="No. Telefon">
+
+        <h3>Kaedah Pembayaran</h3>
+
+        <div class="payment-option">
+          <label>
+            <input type="radio" name="paymentMethod"
+                   id="paymentCash" value="CASH" checked>
+            CASH
+          </label>
+          <p>Bayaran tunai. Pesanan perlu disahkan Admin.</p>
+        </div>
+
+        <div class="payment-option">
+          <label>
+            <input type="radio" name="paymentMethod"
+                   id="paymentQR" value="DUITNOW QR">
+            DuitNow QR
+          </label>
+          <p>Bayaran melalui DuitNow QR dan upload slip.</p>
+        </div>
+
+        <div id="qrPaymentSection">
+
+          <h3>DuitNow QR ADABI – KELANTAN</h3>
+
+          <div class="payment-instructions">
+            1. Scan QR rasmi di bawah menggunakan aplikasi bank
+            atau e-wallet yang menyokong DuitNow QR.
+            <br>
+            2. Buat pembayaran mengikut jumlah pesanan.
+            <br>
+            3. Simpan slip pembayaran.
+            <br>
+            4. Upload slip sebelum menghantar pesanan.
+          </div>
+
+          <img
+            src="duitnow-qr-adabi.webp"
+            alt="DuitNow QR ADABI Kelantan"
+            class="qr-image"
+          >
+
+          <label class="file-label" for="paymentSlip">
+            Upload Slip Pembayaran (Wajib)
+          </label>
+
+          <input
+            type="file"
+            id="paymentSlip"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+          >
+
+          <small>
+            Format diterima: JPG, PNG, WEBP atau PDF.
+            Maksimum 5MB.
+          </small>
+
+        </div>
 
         <button id="checkoutBtn">
           HANTAR PESANAN
@@ -518,10 +542,7 @@ button:disabled {
 
 </div>
 
-<!-- SUPABASE -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-<!-- APP JS -->
 <script src="app.js"></script>
 
 </body>
