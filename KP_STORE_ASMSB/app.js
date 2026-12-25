@@ -2,6 +2,8 @@
 /* ==========================================
    KP STORE ASMSB - STAFF APP
    LOGIN, REGISTER, STORE, CART, CHECKOUT
+   CASH / DUITNOW QR PAYMENT
+   PAYMENT SLIP UPLOAD
    WHATSAPP
    PASSWORD RESET: ADMIN SAHAJA
    ========================================== */
@@ -80,7 +82,6 @@ function showLoginForm() {
   $('loginForm').style.display = 'block';
   $('registerForm').style.display = 'none';
 
-  // Paparan self-service password reset dinyahaktifkan.
   if ($('forgotForm')) {
     $('forgotForm').style.display = 'none';
   }
@@ -126,6 +127,8 @@ function showAuth() {
 // ==========================================
 
 function showStore(user) {
+  if (!user) return;
+
   currentUser = user;
 
   $('authSection').style.display = 'none';
@@ -280,13 +283,6 @@ $('registerBtn').addEventListener('click', async () => {
 // STAFF PERLU HUBUNGI ADMIN
 // ==========================================
 
-// Jangan letakkan event click pada forgotPasswordBtn.
-// Elemen tersebut kini hanya memaparkan mesej statik:
-// "Terlupa kata laluan? Hubungi Admin untuk reset.."
-
-// Fungsi reset password Admin berada dalam admin.js
-// dan tidak diubah oleh kod ini.
-
 
 // ==========================================
 // TUKAR PAPARAN LOGIN / REGISTER
@@ -309,7 +305,6 @@ $('logoutBtn').addEventListener('click', async () => {
   }
 
   cart = {};
-
   showAuth();
 });
 
@@ -428,7 +423,6 @@ function render() {
     ).toLowerCase();
 
     const matchName = name.includes(keyword);
-
     const matchCategory =
       !category || product.category === category;
 
@@ -698,6 +692,121 @@ $('closeCartBtn').addEventListener('click', showStorePage);
 
 
 // ==========================================
+// KAEDAH PEMBAYARAN UI
+// ==========================================
+
+function getPaymentMethod() {
+  const selected = document.querySelector(
+    'input[name="paymentMethod"]:checked'
+  );
+
+  return selected ? selected.value : 'CASH';
+}
+
+function updatePaymentUI() {
+  const method = getPaymentMethod();
+  const qrSection = $('qrPaymentSection');
+
+  if (!qrSection) return;
+
+  if (method === 'DUITNOW QR') {
+    qrSection.style.display = 'block';
+  } else {
+    qrSection.style.display = 'none';
+    $('paymentSlip').value = '';
+  }
+
+  clearMessage('checkoutMessage');
+}
+
+$('paymentCash').addEventListener('change', updatePaymentUI);
+$('paymentQR').addEventListener('change', updatePaymentUI);
+
+
+// ==========================================
+// VALIDATE SLIP
+// ==========================================
+
+function validatePaymentSlip(file) {
+  if (!file) {
+    throw new Error(
+      'Slip pembayaran DuitNow QR wajib dimuat naik.'
+    );
+  }
+
+  const maxSize = 5 * 1024 * 1024;
+
+  if (file.size > maxSize) {
+    throw new Error(
+      'Saiz slip melebihi 5MB. Sila pilih fail yang lebih kecil.'
+    );
+  }
+
+  const allowedTypes = [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'application/pdf'
+  ];
+
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error(
+      'Format slip tidak diterima. Gunakan JPG, PNG, WEBP atau PDF.'
+    );
+  }
+}
+
+
+// ==========================================
+// UPLOAD SLIP KE SUPABASE STORAGE
+// PRIVATE BUCKET: payment-slips
+// ==========================================
+
+async function uploadPaymentSlip(file) {
+  if (!currentUser) {
+    throw new Error('Sila log masuk semula.');
+  }
+
+  validatePaymentSlip(file);
+
+  const extensionMap = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'application/pdf': 'pdf'
+  };
+
+  const extension = extensionMap[file.type];
+
+  const filePath =
+    currentUser.id +
+    '/' +
+    Date.now() +
+    '-' +
+    Math.random().toString(36).substring(2, 10) +
+    '.' +
+    extension;
+
+  const { data, error } = await db
+    .storage
+    .from('payment-slips')
+    .upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: false,
+      contentType: file.type
+    });
+
+  if (error) {
+    throw new Error(
+      'Upload slip gagal: ' + error.message
+    );
+  }
+
+  return data.path;
+}
+
+
+// ==========================================
 // CHECKOUT
 // ==========================================
 
@@ -713,6 +822,7 @@ $('checkoutBtn').addEventListener('click', async () => {
   const phone = $('checkoutPhone').value.trim();
 
   const entries = Object.entries(cart);
+  const paymentMethod = getPaymentMethod();
 
   if (!entries.length) {
     showMessage(
@@ -732,6 +842,23 @@ $('checkoutBtn').addEventListener('click', async () => {
     return;
   }
 
+  let paymentFile = null;
+
+  if (paymentMethod === 'DUITNOW QR') {
+    paymentFile = $('paymentSlip').files[0];
+
+    try {
+      validatePaymentSlip(paymentFile);
+    } catch (error) {
+      showMessage(
+        'checkoutMessage',
+        error.message,
+        'error'
+      );
+      return;
+    }
+  }
+
   setButtonLoading(
     'checkoutBtn',
     true,
@@ -739,9 +866,11 @@ $('checkoutBtn').addEventListener('click', async () => {
   );
 
   let waWindow = null;
+  let uploadedSlipPath = null;
 
   try {
 
+    // SEMAK STOK TERKINI
     const { data: latestProducts, error: stockError } = await db
       .from('products')
       .select('*')
@@ -782,7 +911,24 @@ $('checkoutBtn').addEventListener('click', async () => {
       0
     );
 
+    // BUKA TAB WHATSAPP UNTUK ELAK POPUP BLOCK
     waWindow = window.open('about:blank', '_blank');
+
+    let slipPath = null;
+
+    // UPLOAD SLIP JIKA QR DIPILIH
+    if (paymentMethod === 'DUITNOW QR') {
+      setButtonLoading(
+        'checkoutBtn',
+        true,
+        'Memuat naik slip...'
+      );
+
+      uploadedSlipPath =
+        await uploadPaymentSlip(paymentFile);
+
+      slipPath = uploadedSlipPath;
+    }
 
     setButtonLoading(
       'checkoutBtn',
@@ -790,41 +936,65 @@ $('checkoutBtn').addEventListener('click', async () => {
       'Menghantar pesanan...'
     );
 
-    const { data, error } = await db.rpc('kp_checkout', {
-  p_customer_name: name,
-  p_customer_phone: phone,
-  p_items: orderItems
-});
+    // RPC CHECKOUT PEMBAYARAN
+    const { data, error } = await db.rpc(
+      'kp_checkout_payment',
+      {
+        p_customer_name: name,
+        p_customer_phone: phone,
+        p_items: orderItems,
+        p_payment_method: paymentMethod,
+        p_payment_slip_url: slipPath
+      }
+    );
 
     if (error) throw error;
 
     let orderNumber = '';
+    let orderId = '';
 
     if (Array.isArray(data) && data.length) {
       orderNumber =
         data[0].order_number ||
-        data[0].id ||
+        data[0].order_id ||
         '';
+
+      orderId = data[0].order_id || '';
     } else if (data && typeof data === 'object') {
       orderNumber =
         data.order_number ||
-        data.id ||
+        data.order_id ||
         '';
+
+      orderId = data.order_id || '';
     }
 
+    // BINA MESEJ WHATSAPP
     let message =
       '*KP STORE ASMSB - PESANAN STAFF*\n\n' +
       '*Nama:* ' + name + '\n' +
       '*Telefon:* ' + phone + '\n';
 
     if (orderNumber) {
-      message += '*No. Pesanan:* ' + orderNumber + '\n';
+      message +=
+        '*No. Pesanan:* ' + orderNumber + '\n';
     }
+
+    if (orderId) {
+      message +=
+        '*ID Pesanan:* ' + orderId + '\n';
+    }
+
+    message +=
+      '*Kaedah Pembayaran:* ' +
+      paymentMethod +
+      '\n';
 
     message += '\n*Senarai Produk:*\n';
 
     entries.forEach(([, item], index) => {
       const product = item.product;
+
       const productName =
         product.name || product.product_name || 'Produk';
 
@@ -839,8 +1009,21 @@ $('checkoutBtn').addEventListener('click', async () => {
     });
 
     message +=
-      '\n*Jumlah Pesanan: RM ' + money(total) + '*\n\n' +
-      'Status: Pending';
+      '\n*Jumlah Pesanan: RM ' + money(total) + '*\n\n';
+
+    if (paymentMethod === 'DUITNOW QR') {
+      message +=
+        'Pembayaran: DuitNow QR\n' +
+        'Slip pembayaran telah dimuat naik.\n' +
+        'Status: Pending Verification\n';
+    } else {
+      message +=
+        'Pembayaran: CASH\n' +
+        'Status: Pending\n';
+    }
+
+    message +=
+      '\nPesanan menunggu pengesahan Admin.';
 
     const whatsappUrl =
       'https://wa.me/' +
@@ -854,12 +1037,21 @@ $('checkoutBtn').addEventListener('click', async () => {
       window.location.href = whatsappUrl;
     }
 
+    // RESET CART SELEPAS BERJAYA
     cart = {};
     refresh();
 
+    $('paymentCash').checked = true;
+    $('paymentQR').checked = false;
+    $('paymentSlip').value = '';
+
+    updatePaymentUI();
+
     showMessage(
       'checkoutMessage',
-      'Pesanan berjaya dihantar. Sila teruskan melalui WhatsApp.',
+      paymentMethod === 'DUITNOW QR'
+        ? 'Pesanan berjaya dihantar. Slip pembayaran menunggu pengesahan Admin. Sila teruskan melalui WhatsApp.'
+        : 'Pesanan CASH berjaya dihantar. Pesanan menunggu pengesahan Admin. Sila teruskan melalui WhatsApp.',
       'success'
     );
 
