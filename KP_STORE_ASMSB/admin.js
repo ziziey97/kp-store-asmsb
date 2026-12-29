@@ -731,6 +731,7 @@ window.downloadPaymentSlip = async function(orderId) {
 // UPDATE STATUS PESANAN
 // ======================================================
 
+
 window.updateOrderStatus = async function(orderId, newStatus) {
   if (!(await verifyAdminSession())) {
     alert('Akses ditolak. Admin sahaja dibenarkan.');
@@ -743,29 +744,36 @@ window.updateOrderStatus = async function(orderId, newStatus) {
   }
 
   const confirmation = confirm(
-    `Adakah anda pasti mahu menukar status pesanan kepada ${newStatus}?`
+    newStatus === 'Completed'
+      ? 'Adakah anda pasti mahu menandakan pesanan ini sebagai Completed? Stok produk akan ditolak.'
+      : 'Adakah anda pasti mahu menukar status pesanan kepada Pending?'
   );
 
   if (!confirmation) return;
 
   try {
-    const result = await db
-      .from('orders')
-      .update({ status: newStatus })
-      .eq('id', orderId);
+    const { data, error } = await db.rpc(
+      'kp_admin_update_order_status',
+      {
+        p_order_id: orderId,
+        p_new_status: newStatus
+      }
+    );
 
-    if (result.error) {
-      alert('Gagal mengemaskini status: ' + result.error.message);
+    if (error) {
+      alert('Gagal mengemaskini pesanan: ' + error.message);
       return;
     }
 
-    alert('Status pesanan berjaya dikemaskini.');
+    alert(data || 'Status pesanan berjaya dikemaskini.');
+
     await window.adminView();
 
   } catch (error) {
     alert('Ralat: ' + error.message);
   }
 };
+
 
 // ======================================================
 // VIEW ORDER DETAILS
