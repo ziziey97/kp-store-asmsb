@@ -633,6 +633,19 @@ window.filterOrders = function(status) {
           Jumlah: RM ${rm(order.total)}
         </div>
 
+        ${String(order.payment_method || '').toUpperCase().includes('QR') && order.payment_slip_url
+          ? `
+            <div class="payment-slip-box" style="margin:12px 0;padding:12px;border:1px solid #d7d7d7;border-radius:10px;background:#fffaf5;">
+              <p><strong>Kaedah Pembayaran:</strong> DuitNow QR</p>
+              <p><strong>Status Pembayaran:</strong> ${esc(order.payment_status || 'Pending Verification')}</p>
+              <button type="button" onclick="window.downloadPaymentSlip('${order.id}')">
+                ⬇ DOWNLOAD SLIP PEMBAYARAN QR
+              </button>
+            </div>
+          `
+          : `<p><strong>Kaedah Pembayaran:</strong> ${esc(order.payment_method || 'Tidak dinyatakan')}</p>`
+        }
+
         <div class="admin-tools">
           ${
             order.status !== 'Completed'
@@ -659,6 +672,59 @@ window.filterOrders = function(status) {
       </div>
     `;
   }).join('');
+};
+
+// ======================================================
+// DOWNLOAD SLIP PEMBAYARAN QR - ADMIN SAHAJA
+// Slip berada dalam bucket private Supabase Storage.
+// ======================================================
+
+window.downloadPaymentSlip = async function(orderId) {
+  if (!(await verifyAdminSession())) {
+    alert('Akses ditolak. Admin sahaja dibenarkan.');
+    return;
+  }
+
+  const order = (window.allOrders || []).find(
+    item => String(item.id) === String(orderId)
+  );
+
+  if (!order || !order.payment_slip_url) {
+    alert('Slip pembayaran untuk pesanan ini tidak dijumpai.');
+    return;
+  }
+
+  try {
+    // Stored value is the object path within payment-slips bucket.
+    const { data, error } = await db.storage
+      .from('payment-slips')
+      .createSignedUrl(order.payment_slip_url, 120);
+
+    if (error || !data?.signedUrl) {
+      alert('Gagal mendapatkan pautan slip: ' + (error?.message || 'Pautan tidak tersedia.'));
+      return;
+    }
+
+    const response = await fetch(data.signedUrl);
+    if (!response.ok) {
+      alert('Gagal memuat turun slip. Sila cuba semula.');
+      return;
+    }
+
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const extension = String(order.payment_slip_url).split('.').pop().split('?')[0] || 'file';
+    const orderLabel = String(order.order_number || order.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = `KP_STORE_QR_SLIP_${orderLabel}.${extension}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
+  } catch (error) {
+    alert('Ralat download slip: ' + error.message);
+  }
 };
 
 // ======================================================
